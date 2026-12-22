@@ -2,11 +2,11 @@ import { z } from "zod";
 
 // Create Customer Schema
 export const createCustomerSchema = z.object({
-  nama: z.string().min(1, "Nama is required").max(100, "Nama max 100 chars"),
+  nama: z.string().min(1, "Nama harus diisi").max(100, "Nama maksimal 100 huruf"),
   nomorHP: z
     .string()
-    .min(10, "Nomor HP harus minimal 10 digit")
-    .max(20, "Nomor HP max 20 digit")
+    .min(10, "Nomor HP minimal 10 digit")
+    .max(20, "Nomor HP maksimal 20 digit")
     .optional()
     .or(z.literal("")),
 });
@@ -15,13 +15,13 @@ export const createCustomerSchema = z.object({
 export const updateCustomerSchema = z.object({
   nama: z
     .string()
-    .min(1, "Nama is required")
-    .max(100, "Nama max 100 chars")
+    .min(1, "Nama harus diisi")
+    .max(100, "Nama maksimal 100 huruf")
     .optional(),
   nomorHP: z
     .string()
-    .min(10, "Nomor HP harus minimal 10 digit")
-    .max(20, "Nomor HP max 20 digit")
+    .min(10, "Nomor HP minimal 10 digit")
+    .max(20, "Nomor HP maksimal 20 digit")
     .optional()
     .or(z.literal("")),
 });
@@ -54,9 +54,13 @@ export const customerPurchasesQuerySchema = z.object({
   page: z.string().optional().default("1"),
   limit: z.string().optional(),
 
-  // Sorting
+  // Sorting (several fields separated by a comma)
   sortBy: z.string().optional().default("tanggal"),
-  sortOrder: z.enum(["asc", "desc"]).optional().default("desc"),
+  sortOrder: z
+    .string()
+    .regex(/^(asc|desc)(,(asc|desc))*$/, "Urutan tidak valid")
+    .optional()
+    .default("desc"),
 });
 
 export type CreateCustomerInput = z.infer<typeof createCustomerSchema>;

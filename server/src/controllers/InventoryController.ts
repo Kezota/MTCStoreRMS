@@ -1,3 +1,4 @@
+import { brandWhere } from "../utils/brands";
 import { Request, Response, NextFunction } from "express";
 import { prisma } from "../config/config";
 import { AppError } from "../utils/http/AppError";
@@ -56,47 +57,11 @@ export const getAllInventory = async (
       where.status = status;
     }
 
+    // Every filter in here has to match, so a search stays inside the brand
+    where.AND = [];
+
     // Brand filter - support multiple brands (comma-separated)
-    if (brand) {
-      const brands = brand.split(",").map((b) => b.trim());
-      const mainBrands = [
-        "OPPO",
-        "VIVO",
-        "XIAOMI",
-        "SAMSUNG",
-        "APPLE",
-        "REALME",
-        "INFINIX",
-        "ITEL",
-        "NOKIA",
-        "ADVAN",
-        "TECNO",
-      ];
-
-      // Check if OTHERS is in the filter
-      const hasOthers = brands.includes("OTHERS");
-      const specificBrands = brands.filter((b) => b !== "OTHERS");
-
-      if (hasOthers && specificBrands.length === 0) {
-        // Only OTHERS is selected - exclude main brands
-        where.brand = { notIn: mainBrands };
-      } else if (hasOthers && specificBrands.length > 0) {
-        // OTHERS + specific brands are selected
-        where.OR = (where.OR || []).concat([
-          { brand: { in: specificBrands } },
-          { brand: { notIn: mainBrands } },
-        ]);
-      } else {
-        // Only specific brands selected
-        if (specificBrands.length > 1) {
-          where.OR = (where.OR || []).concat(
-            specificBrands.map((b) => ({ brand: { contains: b } })),
-          );
-        } else if (specificBrands.length === 1) {
-          where.brand = { contains: specificBrands[0] };
-        }
-      }
-    }
+    if (brand) where.AND.push(brandWhere(brand));
 
     // Color filter (single warna)
     if (warna) {
@@ -115,11 +80,13 @@ export const getAllInventory = async (
 
     // Search filter (IMEI, nama HP, or brand)
     if (search) {
-      where.OR = (where.OR || []).concat([
-        { imei: { contains: search } },
-        { namaHP: { contains: search } },
-        { brand: { contains: search } },
-      ]);
+      where.AND.push({
+        OR: [
+          { imei: { contains: search } },
+          { namaHP: { contains: search } },
+          { brand: { contains: search } },
+        ],
+      });
     }
 
     // Price range filters
@@ -177,14 +144,14 @@ export const getAllInventory = async (
     const orderBy: any[] = sortByFields.map((field, index) => {
       // Validate field
       if (!allowedSortFields.includes(field)) {
-        throw new AppError(`Invalid sort field: ${field}`, 400);
+        throw new AppError(`Tidak bisa diurutkan menurut ${field}`, 400);
       }
 
       const order = sortOrderValues[index] || sortOrderValues[0] || "desc";
 
       // Validate order
       if (order !== "asc" && order !== "desc") {
-        throw new AppError(`Invalid sort order: ${order}`, 400);
+        throw new AppError(`Urutan tidak valid: ${order}`, 400);
       }
 
       return { [field]: order };
@@ -306,7 +273,7 @@ export const getNamaHPByBrand = async (
     const { brand } = req.query;
 
     if (!brand || typeof brand !== "string") {
-      throw new AppError("Brand parameter is required", 400);
+      throw new AppError("Brand harus diisi", 400);
     }
 
     const namaHPList = await prisma.inventoryHP.findMany({
@@ -358,7 +325,7 @@ export const getInventoryById = async (
     });
 
     if (!inventory) {
-      throw new AppError("Inventory item not found", 404);
+      throw new AppError("HP tidak ditemukan", 404);
     }
 
     res.json({
@@ -406,7 +373,7 @@ export const createInventory = async (
     });
 
     if (existingInventory) {
-      throw new AppError("IMEI already exists in inventory", 400);
+      throw new AppError("IMEI ini sudah ada di stok", 400);
     }
 
     // Calculate modalFinal and cashback relationship: modalFinal = modalAwal - cashback
@@ -427,7 +394,7 @@ export const createInventory = async (
     // Cashback equal to modal awal used to save modal final as 0
     if (!(finalModalFinal > 0)) {
       throw new AppError(
-        "Modal final must be greater than 0. Check modal awal and cashback.",
+        "Modal final harus lebih dari 0. Cek modal awal dan cashback.",
         400,
       );
     }
@@ -447,7 +414,7 @@ export const createInventory = async (
 
     res.status(201).json({
       status: "success",
-      message: "Inventory item created successfully",
+      message: "HP berhasil ditambahkan",
       data: inventory,
     });
   } catch (error) {
@@ -494,7 +461,7 @@ export const updateInventory = async (
     });
 
     if (!existingInventory) {
-      throw new AppError("Inventory item not found", 404);
+      throw new AppError("HP tidak ditemukan", 404);
     }
 
     // If updating IMEI, check if new IMEI already exists
@@ -504,7 +471,7 @@ export const updateInventory = async (
       });
 
       if (duplicateIMEI) {
-        throw new AppError("IMEI already exists in inventory", 400);
+        throw new AppError("IMEI ini sudah ada di stok", 400);
       }
     }
 
@@ -565,7 +532,7 @@ export const updateInventory = async (
 
     if (updateData.modalFinal !== undefined && !(updateData.modalFinal > 0)) {
       throw new AppError(
-        "Modal final must be greater than 0. Check modal awal and cashback.",
+        "Modal final harus lebih dari 0. Cek modal awal dan cashback.",
         400,
       );
     }
@@ -616,7 +583,7 @@ export const updateInventory = async (
 
     res.json({
       status: "success",
-      message: "Inventory item updated successfully",
+      message: "HP berhasil diperbarui",
       data: inventory,
     });
   } catch (error) {
@@ -636,7 +603,7 @@ export const createBulkInventory = async (
     const { items } = req.body;
 
     if (!Array.isArray(items) || items.length === 0) {
-      throw new AppError("Items array is required and must not be empty", 400);
+      throw new AppError("Belum ada HP yang diisi", 400);
     }
 
     // Validate all items
@@ -644,7 +611,7 @@ export const createBulkInventory = async (
       const validation = createInventorySchema.safeParse(item);
       if (!validation.success) {
         throw new AppError(
-          `Item ${index + 1}: ${validation.error.issues.map((e) => e.message).join(", ")}`,
+          `HP ke-${index + 1}: ${validation.error.issues.map((e) => e.message).join(", ")}`,
           400,
         );
       }
@@ -655,7 +622,7 @@ export const createBulkInventory = async (
     const imeis = validatedItems.map((item) => item.imei);
     const uniqueImeis = new Set(imeis);
     if (uniqueImeis.size !== imeis.length) {
-      throw new AppError("Duplicate IMEIs found in the batch", 400);
+      throw new AppError("Ada IMEI yang sama di daftar ini", 400);
     }
 
     // Check if any IMEI already exists in database
@@ -672,7 +639,7 @@ export const createBulkInventory = async (
         .map((item) => item.imei)
         .join(", ");
       throw new AppError(
-        `The following IMEIs already exist: ${existingImeis}`,
+        `IMEI ini sudah ada di stok: ${existingImeis}`,
         400,
       );
     }
@@ -701,7 +668,7 @@ export const createBulkInventory = async (
 
         if (!(finalModalFinal > 0)) {
           throw new AppError(
-            `IMEI ${item.imei}: modal final must be greater than 0. Check modal awal and cashback.`,
+            `IMEI ${item.imei}: modal final harus lebih dari 0. Cek modal awal dan cashback.`,
             400,
           );
         }
@@ -723,7 +690,7 @@ export const createBulkInventory = async (
 
     res.status(201).json({
       status: "success",
-      message: `${createdItems.length} inventory items created successfully`,
+      message: `${createdItems.length} HP berhasil ditambahkan`,
       data: createdItems,
     });
   } catch (error) {
@@ -748,7 +715,7 @@ export const deleteInventory = async (
     });
 
     if (!existingInventory) {
-      throw new AppError("Inventory item not found", 404);
+      throw new AppError("HP tidak ditemukan", 404);
     }
 
     // Deleting a phone also deletes its sales, so only delete one without any
@@ -774,7 +741,7 @@ export const deleteInventory = async (
 
     res.json({
       status: "success",
-      message: "Inventory item deleted successfully",
+      message: "HP berhasil dihapus",
     });
   } catch (error) {
     next(error);

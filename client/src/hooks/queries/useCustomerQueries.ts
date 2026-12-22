@@ -14,7 +14,7 @@ interface UseGetCustomersParams {
 
 export const useGetCustomers = (params: UseGetCustomersParams = {}) => {
   return useQuery({
-    queryKey: [QUERY_KEYS.customers.list(), params],
+    queryKey: [...QUERY_KEYS.customers.list(), params],
     queryFn: async () => {
       const response = await API.get<CustomerResponse>("/customers", {
         params: {
@@ -49,7 +49,7 @@ export const useGetCustomerPurchases = (
   params: UseGetCustomerPurchasesParams = {},
 ) => {
   return useQuery({
-    queryKey: [QUERY_KEYS.customers.purchases(), params],
+    queryKey: [...QUERY_KEYS.customers.purchases(), params],
     queryFn: async () => {
       const response = await API.get<CustomerPurchasesResponse>(
         "/customers/purchases",

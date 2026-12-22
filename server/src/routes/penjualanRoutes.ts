@@ -11,8 +11,10 @@ import {
   restrictTo,
   checkPenjualanEdit,
 } from "../middleware/authMiddleware";
+import { validId } from "../middleware/validId";
 
 const router = Router();
+router.param("id", validId);
 
 // Protect all routes
 router.use(protect);

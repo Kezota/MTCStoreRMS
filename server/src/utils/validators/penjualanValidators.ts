@@ -23,36 +23,36 @@ export const createPenjualanSchema = z.preprocess(
   z.object({
     tanggal: z
       .string()
-      .min(1, "Tanggal is required")
-      .regex(/^\d{4}-\d{2}-\d{2}$/, "Tanggal must be YYYY-MM-DD"),
+      .min(1, "Tanggal harus diisi")
+      .regex(/^\d{4}-\d{2}-\d{2}$/, "Tanggal tidak valid"),
     inventoryId: z
-      .number()
-      .int("Inventory ID must be an integer")
-      .positive("Inventory ID must be positive"),
+      .number("Pilih HP yang dijual dulu")
+      .int("HP tidak valid")
+      .positive("HP tidak valid"),
     customerId: z
       .number()
-      .int("Customer ID must be an integer")
-      .positive("Customer ID must be positive")
+      .int("Customer tidak valid")
+      .positive("Customer tidak valid")
       .optional(),
     customerNama: z
       .string()
-      .max(100, "Customer nama max 100 characters")
+      .max(100, "Nama customer maksimal 100 huruf")
       .optional(),
     customerNomorHP: z
       .string()
-      .max(20, "Customer nomor HP max 20 characters")
+      .max(20, "Nomor HP customer maksimal 20 digit")
       .optional(),
-    hargaJual: z.number().positive("Harga jual must be positive"),
+    hargaJual: z.number("Harga jual harus diisi").positive("Harga jual harus lebih dari 0"),
     diskon: z
       .number()
-      .nonnegative("Diskon cannot be negative")
+      .nonnegative("Diskon tidak boleh minus")
       .optional()
       .nullable(),
     profit: z.number().optional(),
     metodeBayar: z
       .string()
-      .min(1, "Metode bayar is required")
-      .max(50, "Metode bayar max 50 characters"),
+      .min(1, "Metode bayar harus dipilih")
+      .max(50, "Metode bayar maksimal 50 huruf"),
     keterangan: z.string().optional().nullable(),
   }),
 );
@@ -100,7 +100,7 @@ export const updatePenjualanSchema = z.preprocess(
   z.object({
     tanggal: z
       .string()
-      .regex(/^\d{4}-\d{2}-\d{2}$/, "Tanggal must be YYYY-MM-DD")
+      .regex(/^\d{4}-\d{2}-\d{2}$/, "Tanggal tidak valid")
       .optional(),
     inventoryId: z
       .union([z.number(), z.string()])
@@ -122,11 +122,11 @@ export const updatePenjualanSchema = z.preprocess(
       }),
     customerNama: z
       .string()
-      .max(100, "Customer nama max 100 characters")
+      .max(100, "Nama customer maksimal 100 huruf")
       .optional(),
     customerNomorHP: z
       .string()
-      .max(20, "Customer nomor HP max 20 characters")
+      .max(20, "Nomor HP customer maksimal 20 digit")
       .optional(),
     hargaJual: z
       .union([z.number(), z.string()])
@@ -154,7 +154,7 @@ export const updatePenjualanSchema = z.preprocess(
       }),
     metodeBayar: z
       .string()
-      .max(50, "Metode bayar max 50 characters")
+      .max(50, "Metode bayar maksimal 50 huruf")
       .optional(),
     keterangan: z.string().optional().nullable(),
   }),

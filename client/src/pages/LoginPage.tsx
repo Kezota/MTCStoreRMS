@@ -1,158 +1,173 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useLoginMutation } from "../hooks/mutations";
 import { AlertCircle, Eye, EyeOff, Loader2 } from "lucide-react";
-import { Toaster } from "react-hot-toast";
+import { useLoginMutation } from "../hooks/mutations";
+import { Shop, Sky } from "../components";
 import { showToast } from "../lib/toast";
-import { isAxiosError } from "axios";
+import { errorText } from "../lib/errorText";
+
+const labelClass = "mb-1.5 block text-sm font-semibold text-slate-800";
+const inputClass =
+  "h-13 w-full rounded-xl border border-slate-300 bg-white px-4 text-base text-slate-900 focus:border-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-700/25";
 
 export const LoginPage = () => {
   const navigate = useNavigate();
   const loginMutation = useLoginMutation();
 
+  const usernameRef = useRef<HTMLInputElement>(null);
+  const passwordRef = useRef<HTMLInputElement>(null);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (loginMutation.isPending) return;
     setError("");
 
-    if (!username.trim() || !password.trim()) {
-      setError("Username dan password tidak boleh kosong");
+    if (!username.trim()) {
+      setError("Isi username dulu.");
+      usernameRef.current?.focus();
+      return;
+    }
+    if (!password.trim()) {
+      setError("Isi password dulu.");
+      passwordRef.current?.focus();
       return;
     }
 
     loginMutation.mutate(
-      { username, password },
+      // Phone keyboards like to add a space after a suggested word
+      { username: username.trim(), password },
       {
         onSuccess: (data) => {
           showToast.success(
             data.message || `Selamat datang, ${data.data.user.nama}!`,
           );
           // Redirect based on role
-          const redirectPath =
+          navigate(
             data.data.user.role === "ADMIN"
               ? "/dashboard/penjualan"
-              : "/staff/penjualan";
-          setTimeout(() => navigate(redirectPath), 500);
+              : "/staff/penjualan",
+          );
         },
         onError: (error: unknown) => {
-          let errorMessage = "Login gagal. Silakan coba lagi.";
-
-          if (isAxiosError(error) && error.response?.data) {
-            const data = error.response.data as { message?: string };
-            errorMessage = data.message || errorMessage;
-          }
-
-          setError(errorMessage);
-          showToast.error(errorMessage);
+          setError(errorText(error, "Gagal masuk"));
+          passwordRef.current?.select();
         },
       },
     );
   };
 
   return (
-    <>
-      <Toaster />
-      <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center p-4">
-        <div className="w-full max-w-md">
-          {/* Card */}
-          <div className="bg-white rounded-lg shadow-xl p-8 space-y-6">
-            {/* Header */}
-            <div className="text-center space-y-2">
-              <div className="flex justify-center mb-4">
-                <div className="w-12 h-12 bg-gradient-to-br from-blue-600 to-indigo-600 rounded-lg flex items-center justify-center">
-                  <span className="text-white font-bold text-xl">📱</span>
-                </div>
-              </div>
-              <h1 className="text-3xl font-bold text-gray-900">MTC Store</h1>
-              <p className="text-gray-500 text-sm">Sistem Manajemen Toko HP</p>
+    <main className="flex min-h-dvh flex-col bg-white lg:flex-row">
+      {/* A strip on top on a phone, the left half on a laptop */}
+      <Sky className="flex shrink-0 flex-col justify-end pt-[calc(1rem+env(safe-area-inset-top))] lg:w-1/2">
+        <Shop className="relative mx-auto block w-64 [@media(max-height:700px)]:w-44 [@media(max-height:500px)]:hidden lg:w-[86%] lg:max-w-2xl" />
+        <div className="relative h-2.5 border-t-4 border-slate-300 bg-slate-400 lg:h-[12vh]" />
+      </Sky>
+
+      <div className="px-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-6 sm:mx-auto sm:w-full sm:max-w-md lg:mx-0 lg:flex lg:w-1/2 lg:max-w-none lg:items-center lg:justify-center lg:py-10">
+        <div className="w-full lg:max-w-sm">
+          <h1 className="text-3xl font-bold tracking-tight text-slate-900">
+            Masuk
+          </h1>
+          <p className="mt-1 text-base text-slate-600">Pakai akun toko kamu.</p>
+
+          <form onSubmit={handleSubmit} noValidate className="mt-5 space-y-4">
+            <div>
+              <label htmlFor="username" className={labelClass}>
+                Username
+              </label>
+              <input
+                ref={usernameRef}
+                id="username"
+                name="username"
+                type="text"
+                autoComplete="username"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                enterKeyHint="next"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                onKeyDown={(e) => {
+                  // "Next" on the phone keyboard, not an early submit
+                  if (e.key === "Enter" && !password) {
+                    e.preventDefault();
+                    passwordRef.current?.focus();
+                  }
+                }}
+                readOnly={loginMutation.isPending}
+                className={inputClass}
+              />
             </div>
 
-            {/* Error Alert */}
-            {error && (
-              <div className="bg-red-50 border border-red-200 rounded-lg p-4 flex gap-3">
-                <AlertCircle className="w-5 h-5 text-red-600 flex-shrink-0 mt-0.5" />
-                <p className="text-red-700 text-sm">{error}</p>
+            <div>
+              <label htmlFor="password" className={labelClass}>
+                Password
+              </label>
+              <div className="relative">
+                <input
+                  ref={passwordRef}
+                  id="password"
+                  name="password"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="current-password"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  enterKeyHint="go"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  readOnly={loginMutation.isPending}
+                  className={`${inputClass} pr-14`}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  aria-label={
+                    showPassword ? "Sembunyikan password" : "Lihat password"
+                  }
+                  className="absolute inset-y-0 right-0 flex w-13 items-center justify-center rounded-r-xl text-slate-500 hover:text-slate-800 focus:outline-none focus-visible:text-blue-700"
+                >
+                  {showPassword ? (
+                    <EyeOff className="h-5 w-5" />
+                  ) : (
+                    <Eye className="h-5 w-5" />
+                  )}
+                </button>
               </div>
+            </div>
+
+            {error && (
+              <p
+                role="alert"
+                className="flex gap-2 rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-800"
+              >
+                <AlertCircle className="mt-px h-4 w-4 shrink-0" />
+                {error}
+              </p>
             )}
 
-            {/* Form */}
-            <form onSubmit={handleSubmit} className="space-y-4">
-              {/* Username Input */}
-              <div className="space-y-2">
-                <label
-                  htmlFor="username"
-                  className="block text-sm font-medium text-gray-700"
-                >
-                  Username
-                </label>
-                <input
-                  id="username"
-                  type="text"
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value)}
-                  placeholder="Masukkan username"
-                  className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition"
-                  disabled={loginMutation.isPending}
-                />
-              </div>
+            <button
+              type="submit"
+              disabled={loginMutation.isPending}
+              className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-blue-700 text-xl font-bold text-white shadow-[0_5px_0_#1e3a8a] transition-[transform,box-shadow] duration-100 hover:bg-blue-600 active:translate-y-1 active:shadow-[0_1px_0_#1e3a8a] focus:outline-none focus-visible:ring-4 focus-visible:ring-blue-300 disabled:opacity-70"
+            >
+              {loginMutation.isPending && (
+                <Loader2 className="h-5 w-5 animate-spin" />
+              )}
+              {loginMutation.isPending ? "Sebentar..." : "Masuk"}
+            </button>
+          </form>
 
-              {/* Password Input */}
-              <div className="space-y-2">
-                <label
-                  htmlFor="password"
-                  className="block text-sm font-medium text-gray-700"
-                >
-                  Password
-                </label>
-                <div className="relative">
-                  <input
-                    id="password"
-                    type={showPassword ? "text" : "password"}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Masukkan password"
-                    className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition"
-                    disabled={loginMutation.isPending}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700"
-                    disabled={loginMutation.isPending}
-                  >
-                    {showPassword ? (
-                      <EyeOff className="w-5 h-5" />
-                    ) : (
-                      <Eye className="w-5 h-5" />
-                    )}
-                  </button>
-                </div>
-              </div>
-
-              {/* Login Button */}
-              <button
-                type="submit"
-                disabled={loginMutation.isPending || !username || !password}
-                className="w-full bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 disabled:from-gray-400 disabled:to-gray-400 text-white font-semibold py-2.5 rounded-lg transition duration-200 flex items-center justify-center gap-2"
-              >
-                {loginMutation.isPending && (
-                  <Loader2 className="w-5 h-5 animate-spin" />
-                )}
-                {loginMutation.isPending ? "Sedang login..." : "Login"}
-              </button>
-            </form>
-
-            {/* Footer */}
-            <div className="text-center text-xs text-gray-500 pt-4 border-t border-gray-200">
-              <p>Gunakan kredensial yang diberikan oleh administrator</p>
-            </div>
-          </div>
+          <p className="mt-5 text-center text-sm text-slate-600">
+            Lupa password? Tanya admin toko.
+          </p>
         </div>
       </div>
-    </>
+    </main>
   );
 };

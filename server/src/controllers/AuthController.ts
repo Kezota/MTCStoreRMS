@@ -23,11 +23,11 @@ export const register = async (
 
     // Validation
     if (!username || !password || !nama) {
-      throw new AppError("Username, password, and nama are required", 400);
+      throw new AppError("Username, password, dan nama harus diisi", 400);
     }
 
     if (role && !["ADMIN", "STAFF"].includes(role)) {
-      throw new AppError("Invalid role value", 400);
+      throw new AppError("Role tidak valid", 400);
     }
 
     // Check if user already exists
@@ -36,7 +36,7 @@ export const register = async (
     });
 
     if (existingUser) {
-      throw new AppError("Username already exists", 400);
+      throw new AppError("Username ini sudah dipakai", 400);
     }
 
     // Hash password
@@ -72,7 +72,7 @@ export const register = async (
 
     res.status(201).json({
       status: "success",
-      message: "User registered successfully",
+      message: "Akun berhasil dibuat",
       data: user,
     });
   } catch (error) {
@@ -136,7 +136,7 @@ export const login = async (
 
     res.json({
       status: "success",
-      message: "Login successful",
+      message: "Login berhasil",
       data: {
         user: {
           id: user.id,
@@ -164,7 +164,7 @@ export const getCurrentUser = async (
     const userId = (req as any).user?.id;
 
     if (!userId) {
-      throw new AppError("Unauthorized", 401);
+      throw new AppError("Silakan login dulu.", 401);
     }
 
     const user = await prisma.user.findUnique({
@@ -179,7 +179,7 @@ export const getCurrentUser = async (
     });
 
     if (!user) {
-      throw new AppError("User not found", 404);
+      throw new AppError("Akun tidak ditemukan", 404);
     }
 
     res.json({
@@ -235,7 +235,7 @@ export const createUser = async (
     const { username, password, nama, role } = req.body;
 
     if (!username || !password || !nama) {
-      throw new AppError("Username, password, and nama are required", 400);
+      throw new AppError("Username, password, dan nama harus diisi", 400);
     }
 
     const existingUser = await prisma.user.findUnique({
@@ -243,7 +243,7 @@ export const createUser = async (
     });
 
     if (existingUser) {
-      throw new AppError("Username already exists", 400);
+      throw new AppError("Username ini sudah dipakai", 400);
     }
 
     const hashedPassword = await bcrypt.hash(password, 10);
@@ -277,7 +277,7 @@ export const createUser = async (
 
     res.status(201).json({
       status: "success",
-      message: "User created successfully",
+      message: "Akun berhasil dibuat",
       data: user,
     });
   } catch (error) {
@@ -298,15 +298,15 @@ export const updateUser = async (
     const { username, nama, password, role } = req.body;
 
     if (Number.isNaN(userId)) {
-      throw new AppError("Invalid user id", 400);
+      throw new AppError("Akun tidak ditemukan", 400);
     }
 
     if (!username && !nama && !password && !role) {
-      throw new AppError("At least one field is required to update", 400);
+      throw new AppError("Tidak ada yang diubah", 400);
     }
 
     if (role && !["ADMIN", "STAFF"].includes(role)) {
-      throw new AppError("Invalid role value", 400);
+      throw new AppError("Role tidak valid", 400);
     }
 
     const user = await prisma.user.findUnique({
@@ -314,7 +314,7 @@ export const updateUser = async (
     });
 
     if (!user) {
-      throw new AppError("User not found", 404);
+      throw new AppError("Akun tidak ditemukan", 404);
     }
 
     if (username) {
@@ -323,7 +323,7 @@ export const updateUser = async (
       });
 
       if (existingUser && existingUser.id !== userId) {
-        throw new AppError("Username already exists", 400);
+        throw new AppError("Username ini sudah dipakai", 400);
       }
     }
 
@@ -370,7 +370,7 @@ export const updateUser = async (
 
     res.json({
       status: "success",
-      message: "User updated successfully",
+      message: "Akun berhasil diperbarui",
       data: updatedUser,
     });
   } catch (error) {
@@ -391,11 +391,11 @@ export const deleteUser = async (
     const requesterId = (req as any).user?.id;
 
     if (Number.isNaN(userId)) {
-      throw new AppError("Invalid user id", 400);
+      throw new AppError("Akun tidak ditemukan", 400);
     }
 
     if (requesterId === userId) {
-      throw new AppError("You cannot delete your own account", 400);
+      throw new AppError("Akun yang sedang dipakai tidak bisa dihapus", 400);
     }
 
     const user = await prisma.user.findUnique({
@@ -403,7 +403,7 @@ export const deleteUser = async (
     });
 
     if (!user) {
-      throw new AppError("User not found", 404);
+      throw new AppError("Akun tidak ditemukan", 404);
     }
 
     // Deleting an account also deletes the sales it entered, so only delete one
@@ -430,7 +430,7 @@ export const deleteUser = async (
 
     res.json({
       status: "success",
-      message: "User deleted successfully",
+      message: "Akun berhasil dihapus",
       data: null,
     });
   } catch (error) {
@@ -451,7 +451,7 @@ export const changePassword = async (
 
     // Validation
     if (!userId || !newPassword) {
-      throw new AppError("User ID and new password are required", 400);
+      throw new AppError("Akun dan password baru harus diisi", 400);
     }
 
     // Check if user exists
@@ -460,7 +460,7 @@ export const changePassword = async (
     });
 
     if (!user) {
-      throw new AppError("User not found", 404);
+      throw new AppError("Akun tidak ditemukan", 404);
     }
 
     // Hash new password
@@ -486,7 +486,7 @@ export const changePassword = async (
 
     res.json({
       status: "success",
-      message: `Password updated successfully for user: ${user.username}`,
+      message: `Password ${user.username} berhasil diganti`,
     });
   } catch (error) {
     next(error);

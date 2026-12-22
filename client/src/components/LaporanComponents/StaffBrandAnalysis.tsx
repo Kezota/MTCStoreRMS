@@ -11,7 +11,7 @@ import {
   YAxis,
   CartesianGrid,
 } from "recharts";
-import { getBrandColor } from "@/lib/utils";
+import { brandLabelStyle, getBrandColor } from "@/lib/utils";
 
 interface BrandData {
   brand: string;
@@ -267,9 +267,7 @@ export const StaffBrandAnalysis = ({
                   <td className="px-2 sm:px-3 py-2 font-medium text-gray-900">
                     <span
                       className="inline-block px-1.5 py-0.5 rounded-full text-white text-[10px] font-semibold shadow-sm sm:px-2 sm:py-1 sm:text-xs"
-                      style={{
-                        backgroundColor: getBrandColor(row.brand),
-                      }}
+                      style={brandLabelStyle(row.brand)}
                     >
                       {row.brand}
                     </span>

@@ -1,19 +1,36 @@
 import { useEffect } from "react";
-import { useNavigate } from "react-router-dom";
-import {
-  Smartphone,
-  Package,
-  TrendingUp,
-  Shield,
-  ArrowRight,
-  Loader2,
-} from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
+import { ArrowRight } from "lucide-react";
 import { useGetCurrentUser } from "../hooks/queries";
+import { LoadError, Shop, Sky, Splash } from "../components";
+import { timeOfDay } from "../lib/timeOfDay";
+import { cn } from "../lib/utils";
+
+const EnterButton = ({ className }: { className: string }) => (
+  <Link
+    to="/login"
+    className={cn(
+      "flex min-h-14 items-center justify-center gap-2.5 rounded-2xl text-xl font-bold transition-[transform,box-shadow] duration-100 active:translate-y-1 focus:outline-none focus-visible:ring-4 focus-visible:ring-blue-300",
+      className,
+    )}
+  >
+    Masuk
+    <ArrowRight className="h-5 w-5" />
+  </Link>
+);
+
+const NO_ACCOUNT = "Belum punya akun? Minta ke admin toko.";
+// The solid edge underneath makes it look like a real button; pressing sinks it
+const BLUE_BUTTON =
+  "bg-blue-700 text-white shadow-[0_5px_0_#1e3a8a] hover:bg-blue-600 active:shadow-[0_1px_0_#1e3a8a]";
+const YELLOW_BUTTON =
+  "bg-amber-300 text-slate-900 shadow-[0_5px_0_#b45309] hover:bg-amber-200 active:shadow-[0_1px_0_#b45309]";
 
 function HomePage() {
   const navigate = useNavigate();
   const token = localStorage.getItem("token");
-  const { data: user, isLoading } = useGetCurrentUser(!!token);
+  const query = useGetCurrentUser(!!token);
+  const user = query.data;
 
   useEffect(() => {
     if (user) {
@@ -26,99 +43,65 @@ function HomePage() {
     }
   }, [user, navigate]);
 
-  // Show loading while checking auth
-  if (isLoading) {
-    return (
-      <div className="min-h-screen bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50 flex items-center justify-center">
-        <div className="text-center space-y-4">
-          <Loader2 className="w-12 h-12 text-blue-600 animate-spin mx-auto" />
-          <p className="text-gray-600">Memuat...</p>
-        </div>
-      </div>
-    );
+  if (token && query.error && !user) {
+    return <LoadError queries={[query]} fullScreen />;
   }
 
+  // Show loading while checking auth
+  if (token) return <Splash />;
+
+  const { time, night } = timeOfDay();
+
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50">
-      {/* Hero Section */}
-      <div className="container mx-auto px-3 py-8 sm:py-12 lg:py-16">
-        <div className="max-w-4xl mx-auto text-center space-y-4 sm:space-y-6 lg:space-y-8">
-          {/* Logo & Title */}
-          <div className="space-y-2 sm:space-y-3 lg:space-y-4">
-            <div className="flex justify-center">
-              <div className="w-14 h-14 sm:w-16 lg:w-20 bg-gradient-to-br from-blue-600 to-indigo-600 rounded-2xl flex items-center justify-center shadow-lg">
-                <Smartphone className="w-7 h-7 sm:w-8 lg:w-10 text-white" />
-              </div>
-            </div>
-            <h1 className="text-3xl sm:text-4xl lg:text-6xl font-bold text-gray-900">
-              MTC Store RMS
+    <main className="flex min-h-dvh flex-col bg-white">
+      <Sky className="flex flex-1 flex-col">
+        <div className="relative mx-auto flex w-full max-w-6xl flex-1 flex-col px-6 pt-[calc(2.5rem+env(safe-area-inset-top))] sm:px-10 lg:flex-row lg:items-end lg:gap-8">
+          <div
+            className={cn(
+              "pb-8 lg:flex-1 lg:self-center",
+              night ? "text-white" : "text-slate-900",
+            )}
+          >
+            <p className="text-sm font-semibold lg:text-base">
+              {new Date().toLocaleDateString("id-ID", {
+                weekday: "long",
+                day: "numeric",
+                month: "long",
+                year: "numeric",
+              })}
+            </p>
+            <h1 className="mt-1 max-w-60 text-5xl font-bold leading-none tracking-tight lg:mt-2 lg:max-w-md lg:text-[5.25rem] lg:leading-[0.95]">
+              Selamat{" "}
+              <span className={night ? "text-amber-300" : "text-blue-800"}>
+                {time}!
+              </span>
             </h1>
-            <p className="text-sm sm:text-base lg:text-2xl text-gray-600 max-w-2xl mx-auto">
-              Sistem Manajemen Toko HP yang Modern & Efisien
+            <p className="mt-3 max-w-72 text-base font-medium lg:mt-5 lg:max-w-sm lg:text-xl lg:leading-snug">
+              Catat penjualan, cek stok, dan lihat laporan toko dari sini.
             </p>
-          </div>
-
-          {/* Features Grid */}
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4 lg:gap-6 mt-8 sm:mt-10 lg:mt-12">
-            <div className="bg-white rounded-xl p-3 sm:p-4 lg:p-6 shadow-md hover:shadow-lg transition">
-              <div className="w-10 h-10 sm:w-12 bg-blue-100 rounded-lg flex items-center justify-center mb-2 sm:mb-3 lg:mb-4 mx-auto">
-                <Package className="w-5 h-5 sm:w-6 text-blue-600" />
-              </div>
-              <h3 className="font-semibold text-sm sm:text-base lg:text-lg mb-1 sm:mb-2">
-                Manajemen Inventory
-              </h3>
-              <p className="text-gray-600 text-xs sm:text-sm">
-                Kelola stok HP dengan mudah, tracking IMEI, dan update harga
-                real-time
-              </p>
-            </div>
-
-            <div className="bg-white rounded-xl p-3 sm:p-4 lg:p-6 shadow-md hover:shadow-lg transition">
-              <div className="w-10 h-10 sm:w-12 bg-indigo-100 rounded-lg flex items-center justify-center mb-2 sm:mb-3 lg:mb-4 mx-auto">
-                <TrendingUp className="w-5 h-5 sm:w-6 text-indigo-600" />
-              </div>
-              <h3 className="font-semibold text-sm sm:text-base lg:text-lg mb-1 sm:mb-2">
-                Laporan Penjualan
-              </h3>
-              <p className="text-gray-600 text-xs sm:text-sm">
-                Tracking penjualan, profit otomatis, dan laporan lengkap
-              </p>
-            </div>
-
-            <div className="bg-white rounded-xl p-3 sm:p-4 lg:p-6 shadow-md hover:shadow-lg transition">
-              <div className="w-10 h-10 sm:w-12 bg-purple-100 rounded-lg flex items-center justify-center mb-2 sm:mb-3 lg:mb-4 mx-auto">
-                <Shield className="w-5 h-5 sm:w-6 text-purple-600" />
-              </div>
-              <h3 className="font-semibold text-sm sm:text-base lg:text-lg mb-1 sm:mb-2">
-                Keamanan Terjamin
-              </h3>
-              <p className="text-gray-600 text-xs sm:text-sm">
-                Sistem autentikasi dan role-based access untuk keamanan data
-              </p>
+            <div className="mt-7 max-lg:hidden">
+              <EnterButton
+                className={cn(
+                  "min-h-16 w-80",
+                  // Blue would sink into the night sky
+                  night ? YELLOW_BUTTON : BLUE_BUTTON,
+                )}
+              />
+              <p className="mt-4 text-sm">{NO_ACCOUNT}</p>
             </div>
           </div>
 
-          {/* CTA Button */}
-          <div className="mt-8 sm:mt-10 lg:mt-12">
-            <button
-              onClick={() => navigate("/login")}
-              className="cursor-pointer group bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-semibold px-6 sm:px-8 py-2 sm:py-4 rounded-xl shadow-lg hover:shadow-xl transition duration-200 flex items-center gap-2 sm:gap-3 mx-auto text-sm sm:text-base"
-            >
-              Masuk ke Sistem
-              <ArrowRight className="w-4 h-4 sm:w-5 sm:h-5 group-hover:translate-x-1 transition-transform" />
-            </button>
-          </div>
-
-          {/* Footer Info */}
-          <div className="mt-8 sm:mt-12 lg:mt-16 pt-4 sm:pt-6 lg:pt-8 border-t border-gray-200">
-            <p className="text-gray-500 text-xs sm:text-sm">
-              Dibuat khusus untuk membantu pengelolaan toko HP dengan lebih
-              efisien
-            </p>
-          </div>
+          <Shop className="-mx-4 mt-auto block w-[calc(100%+2rem)] max-lg:[@media(max-height:500px)]:hidden sm:mx-auto sm:w-full sm:max-w-xl lg:mx-0 lg:mt-0 lg:w-[56%] lg:max-w-none" />
         </div>
+        <div className="relative h-3 border-t-4 border-slate-300 bg-slate-400 lg:h-[12vh]" />
+      </Sky>
+
+      {/* On a phone the button sits at the bottom, within reach of a thumb */}
+      <div className="mx-auto w-full max-w-6xl px-6 pb-[calc(1.25rem+env(safe-area-inset-bottom))] pt-5 sm:px-10 lg:hidden">
+        <EnterButton className={BLUE_BUTTON} />
+        <p className="mt-4 text-center text-sm text-slate-600">{NO_ACCOUNT}</p>
       </div>
-    </div>
+    </main>
   );
 }
 

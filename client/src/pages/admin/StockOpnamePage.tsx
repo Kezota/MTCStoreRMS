@@ -23,10 +23,29 @@ import {
   Trash2,
   Undo2,
 } from "lucide-react";
+import { LoadError } from "@/components/LoadError";
 import { brandsList } from "@/lib/constants";
-import { getBrandColor } from "@/lib/utils";
+import { brandLabelStyle } from "@/lib/utils";
 import type { InventoryItem } from "@/lib/types";
 import { showToast } from "@/lib/toast";
+
+// Which phone a question is about
+const PhoneSummary = ({ item }: { item: InventoryItem }) => (
+  <div className="mt-3 rounded-lg border border-slate-200 bg-slate-50 p-3">
+    <span
+      className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold text-white"
+      style={brandLabelStyle(item.brand)}
+    >
+      {item.brand}
+    </span>
+    <p className="mt-1 text-sm font-semibold text-slate-900 break-words">
+      {item.namaHP}
+    </p>
+    <p className="font-mono text-[11px] sm:text-xs text-slate-600 break-all">
+      {item.imei}
+    </p>
+  </div>
+);
 
 export const StockOpnamePage = () => {
   const [search, setSearch] = useState("");
@@ -68,7 +87,7 @@ export const StockOpnamePage = () => {
   const [lastScanned, setLastScanned] = useState<string | null>(() =>
     localStorage.getItem("stock-opname-last"),
   );
-  const [deleteConfirmId, setDeleteConfirmId] = useState<number | null>(null);
+  const [deleteItem, setDeleteItem] = useState<InventoryItem | null>(null);
   // Ticking a HP by hand or undoing a scan both ask for confirmation first
   const [scanConfirm, setScanConfirm] = useState<{
     item: InventoryItem;
@@ -77,10 +96,8 @@ export const StockOpnamePage = () => {
   const [resetModalOpen, setResetModalOpen] = useState(false);
   const [resetBrands, setResetBrands] = useState<string[]>([]);
 
-  const { data, isLoading } = useGetInventory({
-    page: 1,
-    limit: 10000,
-  });
+  const stockQuery = useGetInventory({ page: 1, limit: 10000 });
+  const { data, isLoading } = stockQuery;
   const deleteMutation = useDeleteInventoryMutation();
 
   const items = useMemo<InventoryItem[]>(() => data?.data ?? [], [data]);
@@ -289,6 +306,10 @@ export const StockOpnamePage = () => {
     event.preventDefault();
     const value = imeiInput.trim();
     if (!value) return;
+    if (!data) {
+      showToast.error("Data HP belum dimuat");
+      return;
+    }
 
     const found = imeiMap.get(value);
     if (!found) {
@@ -386,28 +407,12 @@ export const StockOpnamePage = () => {
   };
 
   const handleDeleteConfirm = () => {
-    if (!deleteConfirmId) return;
+    if (!deleteItem) return;
 
-    deleteMutation.mutate(deleteConfirmId, {
+    deleteMutation.mutate(deleteItem.id, {
       onSuccess: () => {
-        setDeleteConfirmId(null);
-        // Remove from scanned list if exists
-        const deletedItem = items.find((item) => item.id === deleteConfirmId);
-        if (deletedItem) {
-          setScannedImeis((prev) => {
-            const next = new Set(prev);
-            next.delete(deletedItem.imei.trim());
-            return next;
-          });
-          if (lastScanned === deletedItem.imei.trim()) {
-            setLastScanned(null);
-          }
-        }
-      },
-      onError: (error: any) => {
-        showToast.error(
-          error?.response?.data?.message || "Gagal menghapus product",
-        );
+        setDeleteItem(null);
+        handleUnscan(deleteItem.imei.trim());
       },
     });
   };
@@ -547,7 +552,7 @@ export const StockOpnamePage = () => {
                     />
                     <span
                       className="text-xs px-2 py-0.5 rounded text-white font-medium"
-                      style={{ backgroundColor: getBrandColor(brand) }}
+                      style={brandLabelStyle(brand)}
                     >
                       {brand}
                     </span>
@@ -728,7 +733,7 @@ export const StockOpnamePage = () => {
                       />
                       <span
                         className="text-xs px-2 py-0.5 rounded text-white font-medium"
-                        style={{ backgroundColor: getBrandColor(brand) }}
+                        style={brandLabelStyle(brand)}
                       >
                         {brand}
                       </span>
@@ -817,6 +822,8 @@ export const StockOpnamePage = () => {
         </div>
       </div>
 
+      <LoadError queries={[stockQuery]} />
+
       {isLoading ? (
         <div className="bg-white rounded-lg border border-gray-200 p-6 text-center text-sm text-gray-600">
           Memuat data stock opname...
@@ -843,14 +850,15 @@ export const StockOpnamePage = () => {
                   <div className="flex items-start justify-between gap-2">
                     <span
                       className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold text-white"
-                      style={{ backgroundColor: getBrandColor(item.brand) }}
+                      style={brandLabelStyle(item.brand)}
                     >
                       {item.brand}
                     </span>
                     <button
-                      onClick={() => setDeleteConfirmId(item.id)}
-                      className="-mr-1 -mt-1 rounded-md p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600 transition"
-                      title="Hapus dari inventory"
+                      onClick={() => setDeleteItem(item)}
+                      className="-mr-1 -mt-1 rounded-md p-1.5 text-slate-500 hover:bg-red-50 hover:text-red-600 transition"
+                      title="Hapus dari stok"
+                      aria-label={`Hapus ${item.namaHP} dari stok`}
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -904,7 +912,7 @@ export const StockOpnamePage = () => {
                         <button
                           type="button"
                           onClick={() => setScanConfirm({ item, mode: "scan" })}
-                          className="-ml-1 inline-flex items-center gap-1 rounded-md px-1 py-0.5 text-xs font-medium text-slate-400 hover:bg-emerald-50 hover:text-emerald-700 transition"
+                          className="-ml-1 inline-flex items-center gap-1 rounded-md px-1 py-0.5 text-xs font-medium text-slate-600 hover:bg-emerald-50 hover:text-emerald-700 transition"
                           title="Tandai sudah dicek tanpa scan"
                         >
                           <Circle className="w-4 h-4" />
@@ -953,22 +961,7 @@ export const StockOpnamePage = () => {
                     ? "Pastikan HP ini benar-benar ada di toko."
                     : "HP ini akan kembali ditandai belum scan."}
                 </p>
-                <div className="mt-3 rounded-lg border border-slate-200 bg-slate-50 p-3">
-                  <span
-                    className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold text-white"
-                    style={{
-                      backgroundColor: getBrandColor(scanConfirm.item.brand),
-                    }}
-                  >
-                    {scanConfirm.item.brand}
-                  </span>
-                  <p className="mt-1 text-sm font-semibold text-slate-900 break-words">
-                    {scanConfirm.item.namaHP}
-                  </p>
-                  <p className="font-mono text-[11px] sm:text-xs text-slate-600 break-all">
-                    {scanConfirm.item.imei}
-                  </p>
-                </div>
+                <PhoneSummary item={scanConfirm.item} />
               </div>
             </div>
             <div className="flex gap-3 justify-end">
@@ -1037,7 +1030,7 @@ export const StockOpnamePage = () => {
                     />
                     <span
                       className="text-xs px-2 py-0.5 rounded text-white font-medium"
-                      style={{ backgroundColor: getBrandColor(brand) }}
+                      style={brandLabelStyle(brand)}
                     >
                       {brand}
                     </span>
@@ -1078,10 +1071,10 @@ export const StockOpnamePage = () => {
       )}
 
       {/* Delete Confirmation Modal */}
-      {deleteConfirmId && (
+      {deleteItem && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
-          onClick={() => setDeleteConfirmId(null)}
+          onClick={() => setDeleteItem(null)}
         >
           <div
             className="bg-white rounded-lg shadow-xl max-w-md w-full p-6 space-y-4"
@@ -1093,17 +1086,18 @@ export const StockOpnamePage = () => {
               </div>
               <div className="flex-1">
                 <h3 className="text-lg font-semibold text-gray-900">
-                  Hapus Product?
+                  Hapus HP ini dari stok?
                 </h3>
-                <p className="mt-2 text-sm text-gray-600">
-                  Apakah Anda yakin ingin menghapus product ini dari inventory?
-                  Product akan dihapus secara permanen.
+                <p className="mt-1 text-sm text-gray-600">
+                  HP-nya hilang dari stok dan tidak bisa dikembalikan. Kalau cuma
+                  salah scan, pencet "Batal" di kartu HP-nya.
                 </p>
+                <PhoneSummary item={deleteItem} />
               </div>
             </div>
             <div className="flex gap-3 justify-end">
               <button
-                onClick={() => setDeleteConfirmId(null)}
+                onClick={() => setDeleteItem(null)}
                 disabled={deleteMutation.isPending}
                 className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 transition disabled:opacity-50"
               >

@@ -9,10 +9,12 @@ import {
   Loader2,
 } from "lucide-react";
 import { useGetDashboardStats } from "../../hooks/queries";
+import { LoadError } from "../../components";
 
 export const StaffDashboardPage = () => {
   const navigate = useNavigate();
-  const { data: stats, isLoading } = useGetDashboardStats();
+  const statsQuery = useGetDashboardStats();
+  const { data: stats, isLoading } = statsQuery;
 
   const navigationCards = [
     {
@@ -70,6 +72,8 @@ export const StaffDashboardPage = () => {
       </div>
     );
   }
+
+  if (!stats) return <LoadError queries={[statsQuery]} />;
 
   return (
     <div className="space-y-3 sm:space-y-4">

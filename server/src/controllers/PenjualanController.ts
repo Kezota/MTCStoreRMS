@@ -1,3 +1,4 @@
+import { brandWhere } from "../utils/brands";
 import { Request, Response, NextFunction } from "express";
 import { Prisma } from "@prisma/client";
 import { prisma } from "../config/config";
@@ -139,72 +140,13 @@ export const getAllPenjualan = async (
       where.inventoryId = parseInt(inventoryId);
     }
 
-    // Search by IMEI
-    if (imei) {
-      where.inventory = {
-        imei: { contains: imei },
-      };
-    }
-
-    // Search by Nama HP
-    if (namaHP) {
-      where.inventory = {
-        namaHP: { contains: namaHP },
-      };
-    }
-
-    // Filter by brand
-    if (brand) {
-      const brands = brand.split(",").map((b) => b.trim());
-      const mainBrands = [
-        "OPPO",
-        "VIVO",
-        "XIAOMI",
-        "SAMSUNG",
-        "APPLE",
-        "REALME",
-        "INFINIX",
-        "ITEL",
-        "NOKIA",
-        "ADVAN",
-        "TECNO",
-      ];
-
-      // Check if OTHERS is in the filter
-      const hasOthers = brands.includes("OTHERS");
-      const specificBrands = brands.filter((b) => b !== "OTHERS");
-
-      if (hasOthers && specificBrands.length === 0) {
-        // Only OTHERS is selected - exclude main brands
-        where.inventory = {
-          ...where.inventory,
-          brand: { notIn: mainBrands },
-        };
-      } else if (hasOthers && specificBrands.length > 0) {
-        // OTHERS + specific brands are selected
-        where.inventory = {
-          ...where.inventory,
-          OR: [
-            { brand: { in: specificBrands } },
-            { brand: { notIn: mainBrands } },
-          ],
-        };
-      } else {
-        // Only specific brands selected
-        where.inventory = {
-          ...where.inventory,
-          brand: { in: brands },
-        };
-      }
-    }
-
-    // Filter by warna
-    if (warna) {
-      where.inventory = {
-        ...where.inventory,
-        warna: { contains: warna },
-      };
-    }
+    // Filters on the phone itself; all of them have to match
+    const phone: any[] = [];
+    if (imei) phone.push({ imei: { contains: imei } });
+    if (namaHP) phone.push({ namaHP: { contains: namaHP } });
+    if (brand) phone.push(brandWhere(brand));
+    if (warna) phone.push({ warna: { contains: warna } });
+    if (phone.length > 0) where.inventory = { AND: phone };
 
     // Metode bayar filter
     if (metodeBayar) {
@@ -276,13 +218,13 @@ export const getAllPenjualan = async (
     // Build orderBy array - handle nested inventory fields
     const orderBy: any[] = sortByFields.map((field, index) => {
       if (!allowedSortFields.includes(field)) {
-        throw new AppError(`Invalid sort field: ${field}`, 400);
+        throw new AppError(`Tidak bisa diurutkan menurut ${field}`, 400);
       }
 
       const order = sortOrderValues[index] || sortOrderValues[0] || "desc";
 
       if (order !== "asc" && order !== "desc") {
-        throw new AppError(`Invalid sort order: ${order}`, 400);
+        throw new AppError(`Urutan tidak valid: ${order}`, 400);
       }
 
       // Handle inventory relation fields
@@ -364,7 +306,7 @@ export const getPenjualanById = async (
     });
 
     if (!penjualan) {
-      throw new AppError("Penjualan not found", 404);
+      throw new AppError("Penjualan tidak ditemukan", 404);
     }
 
     res.json({
@@ -389,7 +331,7 @@ export const createPenjualan = async (
     const userId = (req as any).user?.id;
 
     if (!userId) {
-      throw new AppError("User not authenticated", 401);
+      throw new AppError("Silakan login dulu.", 401);
     }
 
     // Validate request body
@@ -421,7 +363,7 @@ export const createPenjualan = async (
     });
 
     if (!inventory) {
-      throw new AppError("Inventory item not found", 404);
+      throw new AppError("HP tidak ditemukan", 404);
     }
 
     // Calculate profit: hargaJual - diskon - (modalFinal or modalAwal if modalFinal is 0)
@@ -446,7 +388,7 @@ export const createPenjualan = async (
         });
 
         if (!existingCustomer) {
-          throw new AppError("Customer not found", 404);
+          throw new AppError("Customer tidak ditemukan", 404);
         }
 
         resolvedCustomerId = existingCustomer.id;
@@ -489,7 +431,7 @@ export const createPenjualan = async (
 
     res.status(201).json({
       status: "success",
-      message: "Penjualan created successfully",
+      message: "Penjualan berhasil disimpan",
       data: result,
     });
   } catch (error) {
@@ -537,7 +479,7 @@ export const updatePenjualan = async (
     });
 
     if (!existingPenjualan) {
-      throw new AppError("Penjualan not found", 404);
+      throw new AppError("Penjualan tidak ditemukan", 404);
     }
 
     // If updating inventoryId, check if new inventory exists
@@ -547,7 +489,7 @@ export const updatePenjualan = async (
       });
 
       if (!inventory) {
-        throw new AppError("Inventory item not found", 404);
+        throw new AppError("HP tidak ditemukan", 404);
       }
     }
 
@@ -570,7 +512,7 @@ export const updatePenjualan = async (
         });
 
         if (!existingCustomer) {
-          throw new AppError("Customer not found", 404);
+          throw new AppError("Customer tidak ditemukan", 404);
         }
 
         updateData.customerId = existingCustomer.id;
@@ -592,7 +534,7 @@ export const updatePenjualan = async (
       });
 
       if (!targetInventory) {
-        throw new AppError("Target inventory not found", 404);
+        throw new AppError("HP pengganti tidak ditemukan", 404);
       }
 
       // Calculate profit: hargaJual - diskon - (modalFinal or modalAwal if modalFinal is 0)
@@ -663,7 +605,7 @@ export const updatePenjualan = async (
 
     res.json({
       status: "success",
-      message: "Penjualan updated successfully",
+      message: "Penjualan berhasil diperbarui",
       data: penjualan,
     });
   } catch (error) {
@@ -689,7 +631,7 @@ export const deletePenjualan = async (
     });
 
     if (!existingPenjualan) {
-      throw new AppError("Penjualan not found", 404);
+      throw new AppError("Penjualan tidak ditemukan", 404);
     }
 
     // Delete penjualan and update inventory status in a transaction
@@ -711,7 +653,7 @@ export const deletePenjualan = async (
 
     res.json({
       status: "success",
-      message: "Penjualan deleted successfully",
+      message: "Penjualan berhasil dihapus",
     });
   } catch (error) {
     next(error);

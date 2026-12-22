@@ -10,8 +10,10 @@ import {
   deleteUser,
 } from "../controllers/AuthController";
 import { protect, restrictTo } from "../middleware/authMiddleware";
+import { validId } from "../middleware/validId";
 
 const router = Router();
+router.param("id", validId);
 
 // Public routes
 router.post("/register", protect, restrictTo("ADMIN"), register);

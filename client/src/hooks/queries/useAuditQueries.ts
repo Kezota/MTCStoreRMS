@@ -19,5 +19,4 @@ export const useGetAuditLogs = (params: UseGetAuditLogsParams) =>
       return response.data;
     },
     placeholderData: keepPreviousData,
-    retry: 1,
   });

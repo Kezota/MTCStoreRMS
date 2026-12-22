@@ -153,6 +153,16 @@ export function getBrandColor(brand: string): string {
   return colorMap[key] || "#e5e7eb";
 }
 
+// Label colors for a brand: dark text where white would be hard to read
+const PALE = ["#ffc916", "#8bc53f", "#e5e7eb"];
+export function brandLabelStyle(brand: string) {
+  const backgroundColor = getBrandColor(brand);
+  return {
+    backgroundColor,
+    color: PALE.includes(backgroundColor) ? "#1f2937" : "#fff",
+  };
+}
+
 // Today (or N days ago) as YYYY-MM-DD in the shop's own time zone.
 // toISOString() is UTC, which is still "yesterday" before 7 am in Indonesia.
 export function localDate(daysAgo = 0): string {

@@ -10,8 +10,10 @@ import {
   getNamaHPByBrand,
 } from "../controllers/InventoryController";
 import { protect, restrictTo } from "../middleware/authMiddleware";
+import { validId } from "../middleware/validId";
 
 const router = Router();
+router.param("id", validId);
 
 // All routes require authentication
 router.use(protect);

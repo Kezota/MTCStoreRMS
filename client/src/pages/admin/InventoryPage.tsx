@@ -11,6 +11,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { LoadError } from "@/components/LoadError";
 import { SortableTableHead } from "@/components/ui/sortable-head";
 import { applyHeaderSort, type SortField } from "@/lib/sort";
 import {
@@ -38,7 +39,7 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 import { brandsList } from "@/lib/constants";
-import { formatMetodeBayar, getBrandColor, getMetodeBayarColor, normalizeDateInput } from "@/lib/utils";
+import { formatMetodeBayar, brandLabelStyle, getMetodeBayarColor, normalizeDateInput } from "@/lib/utils";
 import type { InventoryItem } from "@/lib/types";
 
 interface FilterState {
@@ -129,7 +130,8 @@ export const InventoryPage = () => {
     return params;
   }, [filters, sorts, page, limit, searchValue]);
 
-  const { data, isLoading, error, isPlaceholderData } = useGetInventory(queryParams);
+  const listQuery = useGetInventory(queryParams);
+  const { data, isLoading, isPlaceholderData } = listQuery;
   // Old rows stay on screen while a new sort/filter loads; show that it's working
   const isRefreshing = isPlaceholderData;
 
@@ -187,10 +189,11 @@ export const InventoryPage = () => {
     setIsFormOpen(true);
   }, []);
 
-  const handleDeleteInventory = async (id: number) => {
-    const confirmed = window.confirm("Hapus inventory ini?");
-    if (!confirmed) return;
-    await deleteMutation.mutateAsync(id);
+  const handleDeleteInventory = (item: InventoryItem) => {
+    const confirmed = window.confirm(
+      `Hapus ${item.brand} ${item.namaHP} (${item.imei}) dari stok?`,
+    );
+    if (confirmed) deleteMutation.mutate(item.id);
   };
 
   const inventory = useMemo(() => data?.data || [], [data]);
@@ -252,7 +255,7 @@ export const InventoryPage = () => {
             Inventory
           </h1>
           <p className="text-xs sm:text-sm text-slate-600">
-            Total: {data?.pagination.total || 0} item
+            Total: {data?.pagination.total ?? "..."} item
           </p>
         </div>
         <button
@@ -434,7 +437,7 @@ export const InventoryPage = () => {
                     />
                     <span
                       className="text-xs sm:text-sm px-1.5 sm:px-2 py-0.5 sm:py-1 rounded text-white font-medium"
-                      style={{ backgroundColor: getBrandColor(brand) }}
+                      style={brandLabelStyle(brand)}
                     >
                       {brand}
                     </span>
@@ -577,11 +580,7 @@ export const InventoryPage = () => {
                     </p>
                     <div className="flex items-center gap-2">
                       <span
-                        style={{
-                          backgroundColor: getBrandColor(
-                            viewingItem.brand || "",
-                          ),
-                        }}
+                        style={brandLabelStyle(viewingItem.brand || "")}
                         className="px-2 py-0.5 sm:py-1 rounded text-[10px] sm:text-xs font-medium text-white"
                       >
                         {viewingItem.brand}
@@ -747,18 +746,14 @@ export const InventoryPage = () => {
 
       {/* Loading & Error States */}
       {isLoading && (
-        <div className="text-center py-8 text-slate-600">Loading...</div>
+        <div className="text-center py-8 text-slate-600">Memuat stok...</div>
       )}
 
-      {error && (
-        <div className="text-center py-8 text-red-600">
-          Error loading inventory
-        </div>
-      )}
+      <LoadError queries={[listQuery]} />
 
-      {!isLoading && inventory.length === 0 && (
+      {data && inventory.length === 0 && (
         <div className="text-center py-8 text-slate-600">
-          Tidak ada data inventory
+          Tidak ada HP yang cocok
         </div>
       )}
 
@@ -869,9 +864,7 @@ export const InventoryPage = () => {
                     </TableCell>
                     <TableCell className="px-2 py-2 text-sm border-l border-slate-200/70">
                       <span
-                        style={{
-                          backgroundColor: getBrandColor(item.brand),
-                        }}
+                        style={brandLabelStyle(item.brand)}
                         className="px-2 py-1 rounded text-xs font-medium text-white"
                       >
                         {item.brand}
@@ -919,7 +912,7 @@ export const InventoryPage = () => {
                           <Edit2 className="w-4 h-4" />
                         </button>
                         <button
-                          onClick={() => handleDeleteInventory(item.id)}
+                          onClick={() => handleDeleteInventory(item)}
                           className="inline-flex items-center gap-0.5 p-1 text-red-600 hover:bg-red-50 rounded transition"
                           title="Hapus"
                         >

@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
-import { isAxiosError } from "axios";
-import { AlertCircle, Loader2, Search } from "lucide-react";
+import { Loader2, Search } from "lucide-react";
 import {
   Table,
   TableBody,
@@ -9,6 +8,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { LoadError } from "@/components/LoadError";
 import { useGetAuditLogs } from "@/hooks/queries";
 import type { AuditLog } from "@/lib/types";
 
@@ -81,13 +81,14 @@ export const RiwayatPage = () => {
     return () => clearTimeout(timer);
   }, [searchInput]);
 
-  const { data, isLoading, error } = useGetAuditLogs({
+  const logsQuery = useGetAuditLogs({
     page,
     limit: LIMIT,
     entity: entity || undefined,
     search: search || undefined,
   });
 
+  const { data, isLoading } = logsQuery;
   const logs = data?.data ?? [];
   const totalPages = data?.pagination.totalPages || 1;
 
@@ -130,18 +131,14 @@ export const RiwayatPage = () => {
         </select>
       </div>
 
+      <LoadError queries={[logsQuery]} />
+
       {isLoading ? (
         <div className="flex items-center justify-center py-16 text-slate-500">
           <Loader2 className="mr-2 h-5 w-5 animate-spin" />
           Memuat riwayat...
         </div>
-      ) : error ? (
-        <div className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
-          <AlertCircle className="h-5 w-5 shrink-0" />
-          {(isAxiosError(error) && error.response?.data?.message) ||
-            "Riwayat gagal dimuat. Cek internet, lalu buka lagi halaman ini."}
-        </div>
-      ) : logs.length === 0 ? (
+      ) : !data ? null : logs.length === 0 ? (
         <p className="py-16 text-center text-sm text-slate-500">
           {search || entity
             ? "Tidak ada riwayat yang cocok."

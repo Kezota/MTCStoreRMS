@@ -5,6 +5,7 @@ import {
   type FormEvent,
   type KeyboardEvent,
 } from "react";
+import { showToast } from "@/lib/toast";
 import { X } from "lucide-react";
 import {
   useCreateCustomerMutation,
@@ -92,7 +93,7 @@ export const CustomerFormModal = ({
       event.preventDefault();
 
       if (!form.nama.trim()) {
-        alert("Nama harus diisi");
+        showToast.error("Nama harus diisi");
         return;
       }
 

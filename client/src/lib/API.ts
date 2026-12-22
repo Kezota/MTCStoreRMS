@@ -8,6 +8,9 @@ export const API = axios.create({
 
 API.interceptors.request.use(
   (request: InternalAxiosRequestConfig) => {
+    // Don't load forever on bad signal. Saving has no limit: it may still arrive.
+    if (request.method === "get") request.timeout = 45_000;
+
     const token = localStorage.getItem("token");
     if (token) {
       request.headers.Authorization = `Bearer ${token}`;

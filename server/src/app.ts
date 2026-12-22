@@ -1,9 +1,13 @@
 import express from "express";
 import cors from "cors";
+import { z } from "zod";
 import router from "./routes";
 import { AppError } from "./utils/http/AppError";
 import { STATUS } from "./utils/http/statusCodes";
 import { ErrorController } from "./controllers";
+
+// Input errors without a message of our own are in Indonesian too
+z.config(z.locales.id());
 
 const app = express();
 
@@ -30,7 +34,7 @@ app.use(router);
  * If a route is not found, throw an AppError with a 404 status code
  */
 app.use("*", (_, __, next) => {
-  next(new AppError("Route not found", STATUS.NOT_FOUND));
+  next(new AppError("Alamat tidak ditemukan", STATUS.NOT_FOUND));
 });
 
 /**

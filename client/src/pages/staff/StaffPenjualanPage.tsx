@@ -11,6 +11,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { LoadError } from "@/components/LoadError";
 import { SortableTableHead } from "@/components/ui/sortable-head";
 import { applyHeaderSort, type SortField } from "@/lib/sort";
 import {
@@ -30,7 +31,6 @@ import {
   ArrowUp,
   ArrowDown,
   Loader2,
-  AlertCircle,
   Edit2,
   Plus,
   X,
@@ -41,7 +41,7 @@ import {
 import { useSearchParams } from "react-router-dom";
 import { brandsList } from "@/lib/constants";
 import {
-  getBrandColor,
+  brandLabelStyle,
   normalizeDateInput,
   capitalizeFirstLetter,
   formatMetodeBayar,
@@ -104,7 +104,8 @@ export const StaffPenjualanPage = () => {
   const [editingItem, setEditingItem] = useState<PenjualanItem | null>(null);
   const [viewingItem, setViewingItem] = useState<PenjualanItem | null>(null);
 
-  const { data: inventoryData } = useGetInventory({ page: 1, limit: 10000 });
+  const stockQuery = useGetInventory({ page: 1, limit: 10000 });
+  const inventoryData = stockQuery.data;
 
   const searchValue = filters.search.trim();
 
@@ -140,7 +141,8 @@ export const StaffPenjualanPage = () => {
     return params;
   }, [filters, sorts, page, limit, searchValue]);
 
-  const { data, isLoading, error, isPlaceholderData } = useGetPenjualan(queryParams);
+  const listQuery = useGetPenjualan(queryParams);
+  const { data, isLoading, isPlaceholderData } = listQuery;
 
   const today = localDate();
   const { data: todayData } = useGetPenjualan({ page: 1, limit: 500, tanggal: today });
@@ -330,11 +332,7 @@ export const StaffPenjualanPage = () => {
                     </p>
                     <div className="flex items-center gap-2">
                       <span
-                        style={{
-                          backgroundColor: getBrandColor(
-                            viewingItem.inventory?.brand || "",
-                          ),
-                        }}
+                        style={brandLabelStyle(viewingItem.inventory?.brand || "")}
                         className="px-2 py-0.5 sm:py-1 rounded text-[10px] sm:text-xs font-medium text-white"
                       >
                         {viewingItem.inventory?.brand}
@@ -444,16 +442,6 @@ export const StaffPenjualanPage = () => {
                   </p>
                 </div>
               )}
-
-              {/* Diinput Oleh */}
-              <div>
-                <h3 className="text-xs sm:text-sm font-semibold text-slate-700 mb-1 sm:mb-2">
-                  Diinput Oleh
-                </h3>
-                <p className="text-xs sm:text-sm text-slate-700 bg-slate-50 p-2 sm:p-4 rounded-lg">
-                  {viewingItem.user?.nama || "-"}
-                </p>
-              </div>
             </div>
           </div>
         </div>
@@ -470,6 +458,7 @@ export const StaffPenjualanPage = () => {
         isEditMode={isEditMode}
         item={editingItem}
         inventoryOptions={inventoryOptions}
+        stockQuery={stockQuery}
         hideProfit={true}
       />
 
@@ -480,7 +469,7 @@ export const StaffPenjualanPage = () => {
             Penjualan
           </h1>
           <p className="text-xs sm:text-sm text-slate-600">
-            Total: {data?.pagination.total || 0} item
+            Total: {data?.pagination.total ?? "..."} item
           </p>
         </div>
         <button
@@ -496,7 +485,7 @@ export const StaffPenjualanPage = () => {
         <div className="rounded-lg border px-2.5 py-1 border-blue-600 bg-blue-600 text-white">
           <p className="text-[10px]">Terjual hari ini</p>
           <p className="text-sm font-bold leading-tight">
-            {todayData?.data?.length ?? 0} HP
+            {todayData?.data.length ?? "..."} HP
           </p>
         </div>
       </div>
@@ -657,7 +646,7 @@ export const StaffPenjualanPage = () => {
                     />
                     <span
                       className="text-xs sm:text-sm px-1.5 sm:px-2 py-0.5 sm:py-1 rounded text-white font-medium"
-                      style={{ backgroundColor: getBrandColor(brand) }}
+                      style={brandLabelStyle(brand)}
                     >
                       {brand}
                     </span>
@@ -736,16 +725,12 @@ export const StaffPenjualanPage = () => {
 
       {/* Table */}
       <div className="flex min-h-0 flex-1 flex-col">
+        <LoadError queries={[listQuery]} />
         {isLoading ? (
           <div className="flex items-center justify-center h-full">
             <Loader2 className="w-8 h-8 animate-spin text-blue-500" />
           </div>
-        ) : error ? (
-          <div className="flex items-center justify-center h-full">
-            <AlertCircle className="w-8 h-8 text-red-500 mr-2" />
-            <span className="text-red-500">Error loading penjualan data</span>
-          </div>
-        ) : penjualan.length === 0 ? (
+        ) : !data ? null : penjualan.length === 0 ? (
           <div className="flex items-center justify-center h-full text-slate-500">
             Tidak ada data penjualan
           </div>
@@ -834,11 +819,7 @@ export const StaffPenjualanPage = () => {
                     </TableCell>
                     <TableCell className="px-2 py-2 text-sm border-l border-slate-200/70">
                       <span
-                        style={{
-                          backgroundColor: getBrandColor(
-                            item.inventory?.brand || "",
-                          ),
-                        }}
+                        style={brandLabelStyle(item.inventory?.brand || "")}
                         className="px-2 py-1 rounded text-xs font-medium text-white"
                       >
                         {item.inventory?.brand || "-"}

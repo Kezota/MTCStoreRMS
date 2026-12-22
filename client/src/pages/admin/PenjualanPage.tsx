@@ -12,6 +12,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { LoadError } from "@/components/LoadError";
 import { SortableTableHead } from "@/components/ui/sortable-head";
 import { applyHeaderSort, type SortField } from "@/lib/sort";
 import {
@@ -31,7 +32,6 @@ import {
   ArrowUp,
   ArrowDown,
   Loader2,
-  AlertCircle,
   Edit2,
   Trash2,
   Plus,
@@ -43,7 +43,7 @@ import {
 import { useSearchParams } from "react-router-dom";
 import { brandsList } from "@/lib/constants";
 import {
-  getBrandColor,
+  brandLabelStyle,
   normalizeDateInput,
   capitalizeFirstLetter,
   formatMetodeBayar,
@@ -100,7 +100,8 @@ export const PenjualanPage = () => {
   const [viewingItem, setViewingItem] = useState<PenjualanItem | null>(null);
 
   const deleteMutation = useDeletePenjualanMutation();
-  const { data: inventoryData } = useGetInventory({ page: 1, limit: 10000 });
+  const stockQuery = useGetInventory({ page: 1, limit: 10000 });
+  const inventoryData = stockQuery.data;
 
   const searchValue = filters.search.trim();
 
@@ -136,7 +137,8 @@ export const PenjualanPage = () => {
     return params;
   }, [filters, sorts, page, limit, searchValue]);
 
-  const { data, isLoading, error, isPlaceholderData } = useGetPenjualan(queryParams);
+  const listQuery = useGetPenjualan(queryParams);
+  const { data, isLoading, isPlaceholderData } = listQuery;
 
   const today = localDate();
   const { data: todayData } = useGetPenjualan({ page: 1, limit: 500, tanggal: today });
@@ -212,15 +214,14 @@ export const PenjualanPage = () => {
     setIsFormOpen(true);
   };
 
-  const handleDeletePenjualan = async (id: number) => {
-    const confirmed = window.confirm("Hapus penjualan ini?");
-    if (!confirmed) return;
-    try {
-      await deleteMutation.mutateAsync(id);
-    } catch (error) {
-      console.error("Error deleting penjualan:", error);
-      alert("Gagal menghapus penjualan");
-    }
+  const handleDeletePenjualan = (item: PenjualanItem) => {
+    const phone = item.inventory
+      ? `${item.inventory.brand} ${item.inventory.namaHP} (${item.inventory.imei})`
+      : "ini";
+    const confirmed = window.confirm(
+      `Hapus penjualan ${phone}? HP-nya balik ke stok.`,
+    );
+    if (confirmed) deleteMutation.mutate(item.id);
   };
 
   const formatRupiah = (value: string | number) => {
@@ -350,11 +351,7 @@ export const PenjualanPage = () => {
                     </p>
                     <div className="flex items-center gap-2">
                       <span
-                        style={{
-                          backgroundColor: getBrandColor(
-                            viewingItem.inventory?.brand || "",
-                          ),
-                        }}
+                        style={brandLabelStyle(viewingItem.inventory?.brand || "")}
                         className="px-2 py-0.5 sm:py-1 rounded text-[10px] sm:text-xs font-medium text-white"
                       >
                         {viewingItem.inventory?.brand}
@@ -538,6 +535,7 @@ export const PenjualanPage = () => {
         isEditMode={isEditMode}
         item={editingItem}
         inventoryOptions={inventoryOptions}
+        stockQuery={stockQuery}
       />
 
       {/* Header */}
@@ -547,7 +545,7 @@ export const PenjualanPage = () => {
             Penjualan
           </h1>
           <p className="text-xs sm:text-sm text-slate-600">
-            Total: {data?.pagination.total || 0} item
+            Total: {data?.pagination.total ?? "..."} item
           </p>
         </div>
         <button
@@ -563,13 +561,13 @@ export const PenjualanPage = () => {
         <div className="rounded-lg border px-2.5 py-1 border-blue-600 bg-blue-600 text-white">
           <p className="text-[10px]">Terjual hari ini</p>
           <p className="text-sm font-bold leading-tight">
-            {todayData?.data?.length ?? 0} HP
+            {todayData?.data.length ?? "..."} HP
           </p>
         </div>
         <div className="rounded-lg border px-2.5 py-1 border-emerald-600 bg-emerald-600 text-white">
           <p className="text-[10px]">Uang masuk hari ini</p>
           <p className="text-sm font-bold leading-tight">
-            Rp {todayTotal.toLocaleString("id-ID")}
+            Rp {todayData ? todayTotal.toLocaleString("id-ID") : "..."}
           </p>
         </div>
       </div>
@@ -730,7 +728,7 @@ export const PenjualanPage = () => {
                     />
                     <span
                       className="text-xs sm:text-sm px-1.5 sm:px-2 py-0.5 sm:py-1 rounded text-white font-medium"
-                      style={{ backgroundColor: getBrandColor(brand) }}
+                      style={brandLabelStyle(brand)}
                     >
                       {brand}
                     </span>
@@ -809,16 +807,12 @@ export const PenjualanPage = () => {
 
       {/* Table */}
       <div className="flex min-h-0 flex-1 flex-col">
+        <LoadError queries={[listQuery]} />
         {isLoading ? (
           <div className="flex items-center justify-center h-full">
             <Loader2 className="w-8 h-8 animate-spin text-blue-500" />
           </div>
-        ) : error ? (
-          <div className="flex items-center justify-center h-full">
-            <AlertCircle className="w-8 h-8 text-red-500 mr-2" />
-            <span className="text-red-500">Error loading penjualan data</span>
-          </div>
-        ) : penjualan.length === 0 ? (
+        ) : !data ? null : penjualan.length === 0 ? (
           <div className="flex items-center justify-center h-full text-slate-500">
             Tidak ada data penjualan
           </div>
@@ -943,11 +937,7 @@ export const PenjualanPage = () => {
                     </TableCell>
                     <TableCell className="px-2 py-2 text-sm border-l border-slate-200/70">
                       <span
-                        style={{
-                          backgroundColor: getBrandColor(
-                            item.inventory?.brand || "",
-                          ),
-                        }}
+                        style={brandLabelStyle(item.inventory?.brand || "")}
                         className="px-2 py-1 rounded text-xs font-medium text-white"
                       >
                         {item.inventory?.brand || "-"}
@@ -1010,7 +1000,7 @@ export const PenjualanPage = () => {
                           <Edit2 className="w-4 h-4" />
                         </button>
                         <button
-                          onClick={() => handleDeletePenjualan(item.id)}
+                          onClick={() => handleDeletePenjualan(item)}
                           className="inline-flex items-center gap-0.5 p-1 text-red-600 hover:bg-red-50 rounded transition"
                           title="Hapus"
                         >

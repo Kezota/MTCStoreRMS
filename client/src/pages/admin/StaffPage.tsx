@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { Loader2, Pencil, Trash2, UserPlus, Eye, EyeOff } from "lucide-react";
-import { isAxiosError } from "axios";
+import { errorText } from "../../lib/errorText";
+import { LoadError } from "../../components";
 import { showToast } from "../../lib/toast";
 import { useGetUsers } from "../../hooks/queries";
 import {
@@ -40,7 +41,8 @@ const emptyForm = {
 };
 
 export const StaffPage = () => {
-  const { data: users, isLoading } = useGetUsers();
+  const usersQuery = useGetUsers();
+  const { data: users, isLoading } = usersQuery;
   const createUser = useCreateUserMutation();
   const updateUser = useUpdateUserMutation();
   const deleteUser = useDeleteUserMutation();
@@ -132,11 +134,7 @@ export const StaffPage = () => {
 
       closeForm();
     } catch (error) {
-      if (isAxiosError(error)) {
-        showToast.error(error.response?.data?.message || "Terjadi kesalahan");
-      } else {
-        showToast.error("Terjadi kesalahan");
-      }
+      showToast.error(errorText(error, "Gagal menyimpan akun"));
     }
   };
 
@@ -150,11 +148,7 @@ export const StaffPage = () => {
       const response = await deleteUser.mutateAsync(user.id);
       showToast.success(response.message || "User berhasil dihapus");
     } catch (error) {
-      if (isAxiosError(error)) {
-        showToast.error(error.response?.data?.message || "Terjadi kesalahan");
-      } else {
-        showToast.error("Terjadi kesalahan");
-      }
+      showToast.error(errorText(error, "Gagal menghapus akun"));
     }
   };
 
@@ -187,8 +181,10 @@ export const StaffPage = () => {
         </button>
       </div>
 
+      <LoadError queries={[usersQuery]} />
+
       {/* Desktop Table */}
-      <div className="rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden bg-white/90">
+      <div hidden={!users} className="rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden bg-white/90">
         <Table>
           <TableHeader>
             <TableRow className="bg-slate-50">

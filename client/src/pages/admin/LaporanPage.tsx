@@ -3,6 +3,7 @@ import { tone } from "@/lib/tones";
 import { useGetPenjualan } from "@/hooks/queries/usePenjualanQueries";
 import { useGetInventory } from "@/hooks/queries/useInventoryQueries";
 import { Package } from "lucide-react";
+import { LoadError } from "@/components/LoadError";
 import { formatRupiah, salesYears } from "@/lib/utils";
 import {
   FilterSection,
@@ -59,14 +60,14 @@ export const LaporanPage = () => {
   const startOfYear = toDateInput(new Date(today.getFullYear(), 0, 1));
   const endOfYear = toDateInput(new Date(today.getFullYear(), 11, 31));
 
-  const { data, isLoading } = useGetPenjualan({
+  const rangeQuery = useGetPenjualan({
     startDate,
     endDate,
     sortBy: "tanggal",
     sortOrder: "asc",
   });
 
-  const { data: yearData, isLoading: isYearLoading } = useGetPenjualan({
+  const yearQuery = useGetPenjualan({
     startDate: startOfYear,
     endDate: endOfYear,
     sortBy: "tanggal",
@@ -74,15 +75,20 @@ export const LaporanPage = () => {
   });
 
   // The monthly table can show an earlier year than the rest of the page
-  const { data: monthlyData, isPlaceholderData: isMonthlyLoading } =
-    useGetPenjualan({
-      startDate: `${selectedYear}-01-01`,
-      endDate: `${selectedYear}-12-31`,
-      sortBy: "tanggal",
-      sortOrder: "asc",
-    });
+  const monthlyQuery = useGetPenjualan({
+    startDate: `${selectedYear}-01-01`,
+    endDate: `${selectedYear}-12-31`,
+    sortBy: "tanggal",
+    sortOrder: "asc",
+  });
 
-  const { data: inventoryData } = useGetInventory({ page: 1, limit: 10000 });
+  const stockQuery = useGetInventory({ page: 1, limit: 10000 });
+
+  const data = rangeQuery.data;
+  const yearData = yearQuery.data;
+  const monthlyData = monthlyQuery.data;
+  const inventoryData = stockQuery.data;
+  const mainQueries = [rangeQuery, yearQuery, stockQuery];
 
   const items = useMemo(() => data?.data ?? [], [data]);
   const yearItems = useMemo(() => yearData?.data ?? [], [yearData]);
@@ -534,14 +540,16 @@ export const LaporanPage = () => {
         onFilterPresetChange={handlePresetChange}
       />
 
-      {isLoading || isYearLoading ? (
+      <LoadError queries={mainQueries} />
+
+      {mainQueries.some((query) => query.isLoading) ? (
         <div className="text-center py-12">
           <div className="inline-flex flex-col items-center">
             <div className="h-8 w-8 border-4 border-gray-300 border-t-blue-600 rounded-full animate-spin"></div>
             <p className="text-gray-600 mt-3">Memuat laporan...</p>
           </div>
         </div>
-      ) : (
+      ) : mainQueries.some((query) => !query.data) ? null : (
         <>
           <div className="relative overflow-hidden rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-3 py-2 sm:p-5 text-white shadow-md">
             <Package className="pointer-events-none absolute -right-3 -bottom-5 h-28 w-28 text-white/10" />
@@ -637,7 +645,12 @@ export const LaporanPage = () => {
             periodLabel={periodLabel}
           />
 
-          <div className={isMonthlyLoading ? "opacity-50" : undefined}>
+          <LoadError queries={[monthlyQuery]} />
+          <div
+            className={monthlyQuery.isPlaceholderData ? "opacity-50" : undefined}
+            // No zeros for a year that could not be loaded
+            hidden={!monthlyData}
+          >
             <MonthlyFinanceTable
               data={monthlyFinance}
               selectedYear={selectedYear}

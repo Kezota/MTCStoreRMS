@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { useGetPenjualan } from "@/hooks/queries/usePenjualanQueries";
 import { useGetInventory } from "@/hooks/queries/useInventoryQueries";
+import { LoadError } from "@/components/LoadError";
 import {
   StaffBrandAnalysis,
   StaffMonthlyTransactionTable,
@@ -50,7 +51,7 @@ export const StaffLaporanPage = () => {
   const weekAgo = toDateInput(
     new Date(today.getFullYear(), today.getMonth(), today.getDate() - 7),
   );
-  const { data: yearData, isLoading: isYearLoading } = useGetPenjualan({
+  const yearQuery = useGetPenjualan({
     startDate: [
       startOfYear,
       weekAgo,
@@ -62,15 +63,19 @@ export const StaffLaporanPage = () => {
   });
 
   // The monthly table can show an earlier year
-  const { data: monthlyData, isPlaceholderData: isMonthlyLoading } =
-    useGetPenjualan({
-      startDate: `${selectedYear}-01-01`,
-      endDate: `${selectedYear}-12-31`,
-      sortBy: "tanggal",
-      sortOrder: "asc",
-    });
+  const monthlyQuery = useGetPenjualan({
+    startDate: `${selectedYear}-01-01`,
+    endDate: `${selectedYear}-12-31`,
+    sortBy: "tanggal",
+    sortOrder: "asc",
+  });
 
-  const { data: inventoryData } = useGetInventory({ page: 1, limit: 10000 });
+  const stockQuery = useGetInventory({ page: 1, limit: 10000 });
+
+  const yearData = yearQuery.data;
+  const monthlyData = monthlyQuery.data;
+  const inventoryData = stockQuery.data;
+  const mainQueries = [yearQuery, stockQuery];
 
   const yearItems = useMemo(() => yearData?.data ?? [], [yearData]);
   const inventoryItems = useMemo(
@@ -336,14 +341,16 @@ export const StaffLaporanPage = () => {
 
   return (
     <div className="space-y-6 sm:space-y-8 md:px-8 lg:px-12 xl:px-20">
-      {isYearLoading ? (
+      <LoadError queries={mainQueries} />
+
+      {mainQueries.some((query) => query.isLoading) ? (
         <div className="text-center py-12">
           <div className="inline-flex flex-col items-center">
             <div className="h-8 w-8 border-4 border-gray-300 border-t-blue-600 rounded-full animate-spin"></div>
             <p className="text-gray-600 mt-3">Memuat laporan...</p>
           </div>
         </div>
-      ) : (
+      ) : mainQueries.some((query) => !query.data) ? null : (
         <>
           <StaffBrandAnalysis
             brandSummary={brandSummary}
@@ -358,7 +365,12 @@ export const StaffLaporanPage = () => {
             onBrandEndDateChange={setBrandEndDate}
           />
 
-          <div className={isMonthlyLoading ? "opacity-50" : undefined}>
+          <LoadError queries={[monthlyQuery]} />
+          <div
+            className={monthlyQuery.isPlaceholderData ? "opacity-50" : undefined}
+            // No zeros for a year that could not be loaded
+            hidden={!monthlyData}
+          >
             <StaffMonthlyTransactionTable
               data={monthlyTransactions}
               selectedYear={selectedYear}

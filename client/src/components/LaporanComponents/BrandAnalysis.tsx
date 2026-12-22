@@ -6,7 +6,7 @@ import {
   Legend,
   ResponsiveContainer,
 } from "recharts";
-import { formatRupiah, getBrandColor } from "@/lib/utils";
+import { formatRupiah, brandLabelStyle, getBrandColor } from "@/lib/utils";
 
 interface BrandData {
   brand: string;
@@ -130,9 +130,7 @@ export const BrandAnalysis = ({
                   <td className="px-2 sm:px-3 py-2 font-medium text-gray-900">
                     <span
                       className="inline-block px-2 sm:px-3 py-1 rounded-full text-white text-xs font-semibold shadow-sm"
-                      style={{
-                        backgroundColor: getBrandColor(row.brand),
-                      }}
+                      style={brandLabelStyle(row.brand)}
                     >
                       {row.brand}
                     </span>

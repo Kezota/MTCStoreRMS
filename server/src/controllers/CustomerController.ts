@@ -1,3 +1,4 @@
+import { MAIN_BRANDS } from "../utils/brands";
 import { Request, Response, NextFunction } from "express";
 import { prisma } from "../config/config";
 import { AppError } from "../utils/http/AppError";
@@ -14,6 +15,20 @@ const customerSafeSelect = {
   nama: true,
   nomorHP: true,
   createdAt: true,
+};
+
+const NO_DATE = new Date(0);
+
+// What each column of the customer table sorts on
+const purchaseSortValues: Record<string, (row: any) => string | number | Date> = {
+  customerNama: (row) => row.customer.nama.toLowerCase(),
+  customerNomorHP: (row) => row.customer.nomorHP || "",
+  namaHP: (row) => row.inventory?.namaHP.toLowerCase() || "",
+  imei: (row) => row.inventory?.imei || "",
+  brand: (row) => row.inventory?.brand.toLowerCase() || "",
+  tanggal: (row) => row.tanggal || NO_DATE,
+  hargaJual: (row) => Number(row.hargaJual || 0),
+  createdAt: (row) => row.createdAt || NO_DATE,
 };
 
 /**
@@ -157,51 +172,25 @@ export const getAllCustomerPurchases = async (
       filtered = filtered.filter(
         (item) =>
           item.inventory &&
-          item.inventory.brand.toLowerCase().includes(brand.toLowerCase()),
+          (brand === "OTHERS"
+            ? !MAIN_BRANDS.includes(item.inventory.brand.toUpperCase())
+            : item.inventory.brand.toLowerCase().includes(brand.toLowerCase())),
       );
     }
 
-    // Sorting
-    const sortOrderValue = sortOrder === "asc" ? 1 : -1;
+    // Sorting - by the first field, then the next one for rows that are equal
+    const orders = sortOrder.split(",");
+    const sorts = sortBy.split(",").map((field, index) => ({
+      value: purchaseSortValues[field] ?? purchaseSortValues.createdAt,
+      direction: (orders[index] ?? orders[0]) === "asc" ? 1 : -1,
+    }));
     filtered.sort((a, b) => {
-      let aVal, bVal;
-
-      switch (sortBy) {
-        case "customerNama":
-          aVal = a.customer?.nama || "";
-          bVal = b.customer?.nama || "";
-          break;
-        case "customerNomorHP":
-          aVal = a.customer?.nomorHP || "";
-          bVal = b.customer?.nomorHP || "";
-          break;
-        case "namaHP":
-          aVal = a.inventory?.namaHP || "";
-          bVal = b.inventory?.namaHP || "";
-          break;
-        case "imei":
-          aVal = a.inventory?.imei || "";
-          bVal = b.inventory?.imei || "";
-          break;
-        case "brand":
-          aVal = a.inventory?.brand || "";
-          bVal = b.inventory?.brand || "";
-          break;
-        case "tanggal":
-          aVal = a.tanggal || new Date(0);
-          bVal = b.tanggal || new Date(0);
-          break;
-        case "hargaJual":
-          aVal = parseFloat(a.hargaJual || "0");
-          bVal = parseFloat(b.hargaJual || "0");
-          break;
-        default:
-          aVal = a.createdAt || new Date(0);
-          bVal = b.createdAt || new Date(0);
+      for (const { value, direction } of sorts) {
+        const aVal = value(a);
+        const bVal = value(b);
+        if (aVal < bVal) return -direction;
+        if (aVal > bVal) return direction;
       }
-
-      if (aVal < bVal) return -1 * sortOrderValue;
-      if (aVal > bVal) return 1 * sortOrderValue;
       return 0;
     });
 
@@ -320,7 +309,7 @@ export const getCustomerById = async (
     });
 
     if (!customer) {
-      throw new AppError("Customer not found", 404);
+      throw new AppError("Customer tidak ditemukan", 404);
     }
 
     res.json({
@@ -364,7 +353,7 @@ export const createCustomer = async (
       : null;
 
     if (existingCustomer) {
-      throw new AppError("Phone number already exists", 400);
+      throw new AppError("Nomor HP ini sudah dipakai customer lain", 400);
     }
 
     const customer = await prisma.customer.create({
@@ -376,7 +365,7 @@ export const createCustomer = async (
 
     res.status(201).json({
       status: "success",
-      message: "Customer created successfully",
+      message: "Customer berhasil ditambahkan",
       data: customer,
     });
   } catch (error) {
@@ -418,7 +407,7 @@ export const updateCustomer = async (
     });
 
     if (!existingCustomer) {
-      throw new AppError("Customer not found", 404);
+      throw new AppError("Customer tidak ditemukan", 404);
     }
 
     // If updating phone number, check if it already exists
@@ -431,7 +420,7 @@ export const updateCustomer = async (
       });
 
       if (duplicatePhone) {
-        throw new AppError("Phone number already exists", 400);
+        throw new AppError("Nomor HP ini sudah dipakai customer lain", 400);
       }
     }
 
@@ -459,7 +448,7 @@ export const updateCustomer = async (
 
     res.json({
       status: "success",
-      message: "Customer updated successfully",
+      message: "Customer berhasil diperbarui",
       data: customer,
     });
   } catch (error) {
@@ -489,7 +478,7 @@ export const deleteCustomer = async (
     });
 
     if (!existingCustomer) {
-      throw new AppError("Customer not found", 404);
+      throw new AppError("Customer tidak ditemukan", 404);
     }
 
     await prisma.$transaction(async (tx) => {
@@ -507,7 +496,7 @@ export const deleteCustomer = async (
 
     res.json({
       status: "success",
-      message: "Customer deleted successfully",
+      message: "Customer berhasil dihapus",
     });
   } catch (error) {
     next(error);

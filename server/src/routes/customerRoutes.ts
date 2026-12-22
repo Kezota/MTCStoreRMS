@@ -8,8 +8,10 @@ import {
   deleteCustomer,
 } from "../controllers/CustomerController";
 import { protect } from "../middleware/authMiddleware";
+import { validId } from "../middleware/validId";
 
 const router = Router();
+router.param("id", validId);
 
 // All routes require authentication
 router.use(protect);

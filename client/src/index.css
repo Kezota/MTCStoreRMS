@@ -258,3 +258,18 @@ select:not([multiple]) {
     overscroll-behavior-y: none;
   }
 }
+
+/* Clouds on the Home and Login pages */
+@media (prefers-reduced-motion: no-preference) {
+  .cloud {
+    animation: cloud 40s ease-in-out infinite alternate;
+  }
+  .cloud-slow {
+    animation-duration: 65s;
+  }
+}
+@keyframes cloud {
+  to {
+    transform: translateX(3.5rem);
+  }
+}

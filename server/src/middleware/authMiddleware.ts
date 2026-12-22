@@ -75,7 +75,7 @@ export const restrictTo = (...roles: string[]) => {
 
     if (!userRole || !roles.includes(userRole)) {
       return next(
-        new AppError("You do not have permission to perform this action", 403),
+        new AppError("Cuma admin yang bisa melakukan ini", 403),
       );
     }
 

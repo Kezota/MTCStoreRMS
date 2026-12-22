@@ -1,4 +1,4 @@
-import { getBrandColor } from "@/lib/utils";
+import { brandLabelStyle } from "@/lib/utils";
 
 interface MonthlyBrandData {
   month: string;
@@ -71,7 +71,7 @@ export const StaffMonthlyTransactionTable = ({
                 >
                   <span
                     className="inline-block px-2 py-1 rounded-full text-white text-xs font-semibold"
-                    style={{ backgroundColor: getBrandColor(brand) }}
+                    style={brandLabelStyle(brand)}
                   >
                     {brand}
                   </span>

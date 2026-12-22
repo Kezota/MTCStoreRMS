@@ -6,6 +6,7 @@ import {
   type FormEvent,
   type KeyboardEvent,
 } from "react";
+import { showToast } from "@/lib/toast";
 import { Plus, Trash2, X } from "lucide-react";
 import {
   MAIN_BRANDS,
@@ -21,9 +22,7 @@ import {
   useCreateBulkInventoryMutation,
   useUpdateInventoryMutation,
 } from "@/hooks/mutations/useInventoryMutations";
-import {
-  useGetInventoryModalsByNamaHP,
-} from "@/hooks/queries/useInventoryQueries";
+import { useGetInventoryModalsByNamaHP } from "@/hooks/queries/useInventoryQueries";
 import type { InventoryItem } from "@/lib/types";
 import {
   Dialog,
@@ -50,6 +49,8 @@ interface PhoneVariant {
 }
 
 const FORM_STORAGE_KEY = "inventory_form_draft";
+// Only rescues a form when the app was closed or reloaded halfway
+const DRAFT_MAX_AGE_MS = 30 * 60 * 1000;
 
 const labelClass = "block text-xs sm:text-sm font-medium text-slate-700 mb-1";
 const fieldBase =
@@ -64,7 +65,16 @@ const formatTanggal = (iso: string) =>
     timeZone: "UTC",
   });
 
-const COLOR_CHOICES = ["Hitam", "Putih", "Biru", "Hijau", "Ungu", "Silver", "Gold", "Pink"];
+const COLOR_CHOICES = [
+  "Hitam",
+  "Putih",
+  "Biru",
+  "Hijau",
+  "Ungu",
+  "Silver",
+  "Gold",
+  "Pink",
+];
 
 // On phones the keyboard's "next" key sends Enter, which would submit the
 // form early. On touch devices move focus to the next field instead.
@@ -98,7 +108,7 @@ const saveFormToStorage = (formData: FormData, variants: PhoneVariant[]) => {
   try {
     localStorage.setItem(
       FORM_STORAGE_KEY,
-      JSON.stringify({ form: formData, variants, savedOn: localDate() }),
+      JSON.stringify({ form: formData, variants, savedAt: Date.now() }),
     );
   } catch (error) {
     console.error("Failed to save form to localStorage:", error);
@@ -108,7 +118,8 @@ const saveFormToStorage = (formData: FormData, variants: PhoneVariant[]) => {
 const loadFormFromStorage = () => {
   try {
     const saved = localStorage.getItem(FORM_STORAGE_KEY);
-    return saved ? JSON.parse(saved) : null;
+    const draft = saved ? JSON.parse(saved) : null;
+    return Date.now() - draft?.savedAt < DRAFT_MAX_AGE_MS ? draft : null;
   } catch (error) {
     console.error("Failed to load form from localStorage:", error);
     return null;
@@ -166,7 +177,7 @@ export const InventoryFormModal = ({
     [modalData],
   );
 
-  // Initialize form when opening create mode - restore from localStorage if available
+  // Start empty, or with the form that was cut off by a reload
   useEffect(() => {
     if (isOpen && !isEditMode) {
       setOtherBrand(false);
@@ -174,12 +185,7 @@ export const InventoryFormModal = ({
       setLastEditedField(null);
       const saved = loadFormFromStorage();
       if (saved && saved.form && saved.variants) {
-        // A draft from another day must not carry its old date along
-        setForm(
-          saved.savedOn === localDate()
-            ? saved.form
-            : { ...saved.form, tanggalMasuk: localDate() },
-        );
+        setForm(saved.form);
         setPhoneVariants(saved.variants);
       } else {
         setForm({
@@ -193,6 +199,9 @@ export const InventoryFormModal = ({
         });
         setPhoneVariants([{ id: 1, imei: "", warna: "" }]);
       }
+
+      // Closing the form in any way forgets it, so the next one starts empty
+      return clearFormStorage;
     }
   }, [isOpen, isEditMode]);
 
@@ -295,6 +304,12 @@ export const InventoryFormModal = ({
   const handleAddVariant = useCallback(() => {
     const newId = Math.max(...phoneVariants.map((v) => v.id), 0) + 1;
     setPhoneVariants([...phoneVariants, { id: newId, imei: "", warna: "" }]);
+    // Go straight to the new row, which may be below the visible part
+    setTimeout(() => {
+      const imei = document.getElementById(`inventory-imei-${newId}`);
+      imei?.focus({ preventScroll: true });
+      imei?.scrollIntoView({ block: "center" });
+    });
   }, [phoneVariants]);
 
   const handleRemoveVariant = useCallback((id: number) => {
@@ -324,7 +339,7 @@ export const InventoryFormModal = ({
 
       // A phone can't cost Rp 0; this usually means cashback equals modal awal
       if (!(modalFinalValue > 0)) {
-        alert(
+        showToast.error(
           "Modal Final tidak boleh Rp 0 atau minus. Cek lagi Modal Awal dan Cashback.",
         );
         return;
@@ -405,8 +420,7 @@ export const InventoryFormModal = ({
   const showCashback =
     cashbackShown ||
     !!form.cashback ||
-    (!!form.modalFinal &&
-      Number(form.modalFinal) !== Number(form.modalAwal));
+    (!!form.modalFinal && Number(form.modalFinal) !== Number(form.modalAwal));
   // Without cashback, Modal Final just follows Modal Awal
   const changeModalAwal = (modalAwal: string) => {
     // Keep the cashback and let Modal Final move with the new Modal Awal
@@ -431,7 +445,8 @@ export const InventoryFormModal = ({
           e.preventDefault();
           (e.currentTarget as HTMLElement).focus();
         }}
-        className="flex w-[calc(100%-1.5rem)] max-h-[90dvh] sm:max-h-[90vh] flex-col gap-0 overflow-hidden rounded-xl border p-0 max-w-lg sm:max-w-4xl [&>button:last-child]:hidden">
+        className="flex w-[calc(100%-1.5rem)] max-h-[90dvh] sm:max-h-[90vh] flex-col gap-0 overflow-hidden rounded-xl border p-0 max-w-lg sm:max-w-4xl [&>button:last-child]:hidden"
+      >
         <DialogHeader className="flex-row items-center justify-between gap-2 space-y-0 px-4 sm:px-6 py-2 sm:py-3 bg-blue-700 text-white text-left flex-shrink-0">
           <DialogTitle className="text-base sm:text-lg">
             {isEditMode ? "Edit Inventory" : "Tambah Inventory"}
@@ -448,368 +463,365 @@ export const InventoryFormModal = ({
           onSubmit={handleSubmitForm}
           className="flex flex-col flex-1 min-h-0 overflow-hidden"
         >
-          <div className="px-3 sm:px-6 py-3 overflow-y-auto overscroll-contain flex-1">
-            <div className="space-y-3">
-              {/* Common Fields */}
-              <div className="grid grid-cols-2 gap-x-2 gap-y-2.5 sm:gap-4">
-                {/* Tanggal Masuk */}
-                <div className="col-span-2 sm:col-span-1">
-                  <label htmlFor="inventory-tanggal-masuk" className={labelClass}>
-                    Tanggal Masuk
-                  </label>
-                  <DateStepper
-                    id="inventory-tanggal-masuk"
-                    value={form.tanggalMasuk}
-                    onChange={(tanggalMasuk) =>
-                      setForm((prev) => ({ ...prev, tanggalMasuk }))
-                    }
-                  />
-                </div>
+          <div className="overflow-y-auto overscroll-contain flex-1">
+            {/* Common Fields */}
+            <div className="grid grid-cols-2 gap-x-2 gap-y-2.5 px-3 py-3 sm:gap-x-6 sm:gap-y-5 sm:px-6 sm:py-5">
+              {/* Tanggal Masuk */}
+              <div className="col-span-2 sm:col-span-1">
+                <label htmlFor="inventory-tanggal-masuk" className={labelClass}>
+                  Tanggal Masuk
+                </label>
+                <DateStepper
+                  id="inventory-tanggal-masuk"
+                  value={form.tanggalMasuk}
+                  onChange={(tanggalMasuk) =>
+                    setForm((prev) => ({ ...prev, tanggalMasuk }))
+                  }
+                />
+              </div>
 
-                {/* Brand */}
-                <div className="col-span-2 sm:col-span-1">
-                  <span className={labelClass}>Brand</span>
-                  <div className="grid grid-cols-5 gap-1">
-                    {[...MAIN_BRANDS, OTHER].map((brand) => {
-                      const active =
-                        brand === OTHER
-                          ? typedBrand
-                          : !otherBrand && form.brand.toUpperCase() === brand;
-                      return (
+              {/* Brand */}
+              <div className="col-span-2 sm:col-span-1">
+                <span className={labelClass}>Brand</span>
+                <div className="grid grid-cols-5 gap-1">
+                  {[...MAIN_BRANDS, OTHER].map((brand) => {
+                    const active =
+                      brand === OTHER
+                        ? typedBrand
+                        : !otherBrand && form.brand.toUpperCase() === brand;
+                    return (
+                      <button
+                        key={brand}
+                        type="button"
+                        aria-pressed={active}
+                        style={brandStyle(
+                          active,
+                          brand === OTHER ? form.brand : brand,
+                        )}
+                        onClick={() => {
+                          setOtherBrand(brand === OTHER);
+                          setForm({
+                            ...form,
+                            brand: brand === OTHER ? "" : brand,
+                          });
+                        }}
+                        className={cn(
+                          "h-9 min-w-0 rounded-lg border px-0.5 text-[11px] sm:text-xs font-semibold",
+                          tone(active),
+                        )}
+                      >
+                        {brandLabel(brand)}
+                      </button>
+                    );
+                  })}
+                </div>
+                {typedBrand && (
+                  <>
+                    <div className="mt-1.5 flex gap-1 overflow-x-auto [scrollbar-width:none]">
+                      {OTHER_BRANDS.map((brand) => (
                         <button
                           key={brand}
                           type="button"
-                          aria-pressed={active}
-                          style={brandStyle(active, brand === OTHER ? form.brand : brand)}
                           onClick={() => {
-                            setOtherBrand(brand === OTHER);
-                            setForm({
-                              ...form,
-                              brand: brand === OTHER ? "" : brand,
-                            });
+                            setOtherBrand(true);
+                            setForm({ ...form, brand });
                           }}
+                          style={brandStyle(form.brand === brand, brand)}
                           className={cn(
-                            "h-9 min-w-0 rounded-lg border px-0.5 text-[11px] sm:text-xs font-semibold",
-                            tone(active),
+                            "h-8 shrink-0 rounded-lg border px-2.5 text-xs font-semibold",
+                            tone(form.brand === brand),
                           )}
                         >
                           {brandLabel(brand)}
                         </button>
-                      );
-                    })}
-                  </div>
-                  {typedBrand && (
-                    <>
-                      <div className="mt-1.5 flex gap-1 overflow-x-auto [scrollbar-width:none]">
-                        {OTHER_BRANDS.map((brand) => (
-                          <button
-                            key={brand}
-                            type="button"
-                            onClick={() => {
-                              setOtherBrand(true);
-                              setForm({ ...form, brand });
-                            }}
-                            style={brandStyle(form.brand === brand, brand)}
-                            className={cn(
-                              "h-8 shrink-0 rounded-lg border px-2.5 text-xs font-semibold",
-                              tone(form.brand === brand),
-                            )}
-                          >
-                            {brandLabel(brand)}
-                          </button>
-                        ))}
-                      </div>
-                      <input
-                        aria-label="Nama brand lain"
-                        autoComplete="off"
-                        required
-                        placeholder="Atau ketik brand baru"
-                        value={form.brand}
-                        onChange={(e) => {
-                          setOtherBrand(true);
-                          setForm({ ...form, brand: e.target.value });
-                        }}
-                        className={cn(inputClass, "mt-1.5")}
-                      />
-                    </>
+                      ))}
+                    </div>
+                    <input
+                      aria-label="Nama brand lain"
+                      autoComplete="off"
+                      required
+                      placeholder="Atau ketik brand baru"
+                      value={form.brand}
+                      onChange={(e) => {
+                        setOtherBrand(true);
+                        setForm({ ...form, brand: e.target.value });
+                      }}
+                      className={cn(inputClass, "mt-1.5")}
+                    />
+                  </>
+                )}
+              </div>
+
+              {/* Nama HP */}
+              <div className="col-span-2 sm:col-span-1">
+                <label htmlFor="inventory-nama-hp" className={labelClass}>
+                  Nama HP
+                </label>
+                <input
+                  id="inventory-nama-hp"
+                  autoComplete="off"
+                  enterKeyHint="next"
+                  onKeyDown={focusNextFieldOnEnter}
+                  required
+                  placeholder="contoh: A15 8/256"
+                  value={form.namaHP}
+                  onChange={(e) => setForm({ ...form, namaHP: e.target.value })}
+                  className={inputClass}
+                />
+              </div>
+
+              {/* Modal Awal */}
+              <div className="col-span-2 sm:col-span-1">
+                <div className="flex items-end justify-between gap-2">
+                  <label htmlFor="inventory-modal-awal" className={labelClass}>
+                    Modal Awal
+                  </label>
+                  {!showCashback && (
+                    <button
+                      type="button"
+                      onClick={() => setCashbackShown(true)}
+                      className="mb-1 text-xs font-semibold text-blue-600"
+                    >
+                      + Cashback
+                    </button>
                   )}
                 </div>
-
-                {/* Nama HP */}
-                <div className="col-span-2 sm:col-span-1">
-                  <label htmlFor="inventory-nama-hp" className={labelClass}>
-                    Nama HP
-                  </label>
+                <div className="relative">
+                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 text-sm pointer-events-none">
+                    Rp
+                  </span>
                   <input
-                    id="inventory-nama-hp"
+                    id="inventory-modal-awal"
+                    type="text"
+                    inputMode="numeric"
                     autoComplete="off"
                     enterKeyHint="next"
                     onKeyDown={focusNextFieldOnEnter}
                     required
-                    placeholder="contoh: A15 8/256"
-                    value={form.namaHP}
+                    value={formatToRupiah(form.modalAwal)}
                     onChange={(e) =>
-                      setForm({ ...form, namaHP: e.target.value })
+                      changeModalAwal(parseFromRupiah(e.target.value))
                     }
-                    className={inputClass}
+                    placeholder="contoh: 2.500.000"
+                    className={moneyInputClass}
                   />
                 </div>
+                {priceHistory.length > 0 && (
+                  <select
+                    aria-label="Pilih dari history"
+                    value=""
+                    onChange={(e) => changeModalAwal(e.target.value)}
+                    className={cn(inputClass, "mt-1.5 text-slate-600")}
+                  >
+                    <option value="" disabled>
+                      Pilih dari history
+                    </option>
+                    {priceHistory.map(({ modal, tanggal }) => (
+                      <option key={modal} value={String(Number(modal))}>
+                        Rp {Number(modal).toLocaleString("id-ID")}
+                        {tanggal && ` • ${formatTanggal(tanggal)}`}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
 
-                {/* Modal Awal */}
-                <div className="col-span-2 sm:col-span-1">
-                  <div className="flex items-end justify-between gap-2">
-                    <label htmlFor="inventory-modal-awal" className={labelClass}>
-                      Modal Awal
+              {showCashback && (
+                <>
+                  {/* Cashback */}
+                  <div className="sm:col-span-1">
+                    <label htmlFor="inventory-cashback" className={labelClass}>
+                      Cashback
                     </label>
-                    {!showCashback && (
+                    <div className="relative">
+                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 text-sm pointer-events-none">
+                        Rp
+                      </span>
+                      <input
+                        id="inventory-cashback"
+                        type="text"
+                        inputMode="numeric"
+                        autoComplete="off"
+                        enterKeyHint="next"
+                        onKeyDown={focusNextFieldOnEnter}
+                        value={formatToRupiah(form.cashback)}
+                        onChange={(e) => {
+                          setLastEditedField("cashback");
+                          setForm({
+                            ...form,
+                            cashback: parseFromRupiah(e.target.value),
+                          });
+                        }}
+                        placeholder="0"
+                        className={moneyInputClass}
+                      />
+                    </div>
+                  </div>
+
+                  {/* Modal Final */}
+                  <div className="sm:col-span-1">
+                    <label
+                      htmlFor="inventory-modal-final"
+                      className={labelClass}
+                    >
+                      Modal Final
+                    </label>
+                    <div className="relative">
+                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 text-sm pointer-events-none">
+                        Rp
+                      </span>
+                      <input
+                        id="inventory-modal-final"
+                        type="text"
+                        inputMode="numeric"
+                        autoComplete="off"
+                        enterKeyHint="next"
+                        onKeyDown={focusNextFieldOnEnter}
+                        value={formatToRupiah(form.modalFinal)}
+                        onChange={(e) => {
+                          setLastEditedField("modalFinal");
+                          setForm({
+                            ...form,
+                            modalFinal: parseFromRupiah(e.target.value),
+                          });
+                        }}
+                        placeholder="0"
+                        className={moneyInputClass}
+                      />
+                    </div>
+                  </div>
+                </>
+              )}
+
+              {/* Status - only on edit */}
+              {isEditMode && (
+                <div className="col-span-2 sm:col-span-1">
+                  <label htmlFor="inventory-status" className={labelClass}>
+                    Status
+                  </label>
+                  <select
+                    id="inventory-status"
+                    value={form.status}
+                    onChange={(e) =>
+                      setForm({
+                        ...form,
+                        status: e.target.value as
+                          | "READY"
+                          | "TERJUAL"
+                          | "DIKEMBALIKAN",
+                      })
+                    }
+                    className={inputClass}
+                  >
+                    <option value="READY">Ready</option>
+                    <option value="TERJUAL">Terjual</option>
+                    <option value="DIKEMBALIKAN">Dikembalikan</option>
+                  </select>
+                </div>
+              )}
+            </div>
+
+            {/* The phones themselves, on their own tinted band */}
+            <div className="border-t border-blue-100 bg-blue-50 px-3 py-3 sm:px-6 sm:py-4">
+              <span className="mb-2 block text-sm font-semibold text-slate-900">
+                {isEditMode ? "IMEI & Warna" : "Daftar HP (IMEI & Warna)"}
+              </span>
+
+              <div className="space-y-3">
+                {phoneVariants.map((variant, index) => (
+                  <div
+                    key={variant.id}
+                    className="flex flex-row items-start gap-2 border-blue-100 not-first:border-t not-first:pt-3 sm:gap-3 sm:not-first:border-0 sm:not-first:pt-0"
+                  >
+                    <div className="flex-1 min-w-0 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2">
+                      {/* IMEI */}
+                      <div>
+                        <label
+                          htmlFor={`inventory-imei-${variant.id}`}
+                          className={labelClass}
+                        >
+                          IMEI {!isEditMode && `#${index + 1}`}
+                        </label>
+                        <input
+                          id={`inventory-imei-${variant.id}`}
+                          type="text"
+                          inputMode="numeric"
+                          autoComplete="off"
+                          enterKeyHint="next"
+                          onKeyDown={focusNextFieldOnEnter}
+                          required
+                          placeholder="15 digit IMEI"
+                          value={variant.imei}
+                          onChange={(e) =>
+                            handleVariantChange(
+                              variant.id,
+                              "imei",
+                              e.target.value,
+                            )
+                          }
+                          className={inputClass}
+                        />
+                      </div>
+
+                      {/* Warna */}
+                      <div>
+                        <label
+                          htmlFor={`inventory-warna-${variant.id}`}
+                          className={labelClass}
+                        >
+                          Warna
+                        </label>
+                        <ColorInput
+                          id={`inventory-warna-${variant.id}`}
+                          value={variant.warna}
+                          options={colorOptions}
+                          onChange={(warna) =>
+                            handleVariantChange(variant.id, "warna", warna)
+                          }
+                          enterKeyHint={
+                            index < phoneVariants.length - 1 ? "next" : "done"
+                          }
+                          onKeyDown={
+                            index < phoneVariants.length - 1
+                              ? focusNextFieldOnEnter
+                              : undefined
+                          }
+                          className={inputClass}
+                        />
+                      </div>
+                    </div>
+
+                    {/* Remove button */}
+                    {!isEditMode && phoneVariants.length > 1 && (
                       <button
                         type="button"
-                        onClick={() => setCashbackShown(true)}
-                        className="mb-1 text-xs font-semibold text-blue-600"
+                        onClick={() => handleRemoveVariant(variant.id)}
+                        className="flex-shrink-0 mt-[26px] md:mt-6 flex h-11 w-11 md:h-9 md:w-9 items-center justify-center text-red-600 hover:bg-red-50 active:bg-red-100 rounded-lg transition-colors"
+                        title="Hapus HP ini"
+                        aria-label={`Hapus HP #${index + 1}`}
                       >
-                        + Cashback
+                        <Trash2 className="w-5 h-5 md:w-4 md:h-4" />
                       </button>
                     )}
                   </div>
-                  <div className="relative">
-                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 text-sm pointer-events-none">
-                      Rp
-                    </span>
-                    <input
-                      id="inventory-modal-awal"
-                      type="text"
-                      inputMode="numeric"
-                      autoComplete="off"
-                      enterKeyHint="next"
-                      onKeyDown={focusNextFieldOnEnter}
-                      required
-                      value={formatToRupiah(form.modalAwal)}
-                      onChange={(e) =>
-                        changeModalAwal(parseFromRupiah(e.target.value))
-                      }
-                      placeholder="contoh: 2.500.000"
-                      className={moneyInputClass}
-                    />
-                  </div>
-                  {priceHistory.length > 0 && (
-                    <select
-                      aria-label="Pilih dari history"
-                      value=""
-                      onChange={(e) =>
-                        changeModalAwal(e.target.value)
-                      }
-                      className={cn(inputClass, "mt-1.5 text-slate-600")}
-                    >
-                      <option value="" disabled>
-                        Pilih dari history
-                      </option>
-                      {priceHistory.map(({ modal, tanggal }) => (
-                        <option key={modal} value={String(Number(modal))}>
-                          Rp {Number(modal).toLocaleString("id-ID")}
-                          {tanggal && ` • ${formatTanggal(tanggal)}`}
-                        </option>
-                      ))}
-                    </select>
-                  )}
-                </div>
-
-                {showCashback && (
-                  <>
-                {/* Cashback */}
-                <div className="sm:col-span-1">
-                  <label htmlFor="inventory-cashback" className={labelClass}>
-                    Cashback
-                  </label>
-                  <div className="relative">
-                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 text-sm pointer-events-none">
-                      Rp
-                    </span>
-                    <input
-                      id="inventory-cashback"
-                      type="text"
-                      inputMode="numeric"
-                      autoComplete="off"
-                      enterKeyHint="next"
-                      onKeyDown={focusNextFieldOnEnter}
-                      value={formatToRupiah(form.cashback)}
-                      onChange={(e) => {
-                        setLastEditedField("cashback");
-                        setForm({
-                          ...form,
-                          cashback: parseFromRupiah(e.target.value),
-                        });
-                      }}
-                      placeholder="0"
-                      className={moneyInputClass}
-                    />
-                  </div>
-                </div>
-
-                {/* Modal Final */}
-                <div className="sm:col-span-1">
-                  <label htmlFor="inventory-modal-final" className={labelClass}>
-                    Modal Final
-                  </label>
-                  <div className="relative">
-                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 text-sm pointer-events-none">
-                      Rp
-                    </span>
-                    <input
-                      id="inventory-modal-final"
-                      type="text"
-                      inputMode="numeric"
-                      autoComplete="off"
-                      enterKeyHint="next"
-                      onKeyDown={focusNextFieldOnEnter}
-                      value={formatToRupiah(form.modalFinal)}
-                      onChange={(e) => {
-                        setLastEditedField("modalFinal");
-                        setForm({
-                          ...form,
-                          modalFinal: parseFromRupiah(e.target.value),
-                        });
-                      }}
-                      placeholder="0"
-                      className={moneyInputClass}
-                    />
-                  </div>
-                </div>
-                  </>
-                )}
-
-                {/* Status - only on edit */}
-                {isEditMode && (
-                  <div className="col-span-2 sm:col-span-1">
-                    <label htmlFor="inventory-status" className={labelClass}>
-                      Status
-                    </label>
-                    <select
-                      id="inventory-status"
-                      value={form.status}
-                      onChange={(e) =>
-                        setForm({
-                          ...form,
-                          status: e.target.value as
-                            | "READY"
-                            | "TERJUAL"
-                            | "DIKEMBALIKAN",
-                        })
-                      }
-                      className={inputClass}
-                    >
-                      <option value="READY">Ready</option>
-                      <option value="TERJUAL">Terjual</option>
-                      <option value="DIKEMBALIKAN">Dikembalikan</option>
-                    </select>
-                  </div>
-                )}
+                ))}
               </div>
 
-              {/* Phone Variants Section */}
-              <div className="border-t pt-3">
-                <div className="flex flex-row items-center justify-between gap-2 sm:gap-3 mb-2">
-                  <span className="block text-sm font-semibold text-slate-900">
-                    {isEditMode ? "IMEI & Warna" : "Daftar HP (IMEI & Warna)"}
-                  </span>
-                  {!isEditMode && (
-                    <button
-                      type="button"
-                      onClick={handleAddVariant}
-                      className="flex min-h-9 md:min-h-0 items-center gap-1 px-3 py-1.5 md:py-1.5 bg-blue-600 text-white text-sm md:text-xs font-medium rounded-lg md:rounded hover:bg-blue-700 active:bg-blue-800 whitespace-nowrap"
-                    >
-                      <Plus className="w-4 h-4 md:w-3.5 md:h-3.5" />
-                      Tambah HP
-                    </button>
-                  )}
-                </div>
-
-                <div className="space-y-2 border rounded-lg p-1.5 sm:p-3 bg-slate-50/50 sm:max-h-[40vh] sm:overflow-y-auto sm:pr-2">
-                  {phoneVariants.map((variant, index) => (
-                    <div
-                      key={variant.id}
-                      className="flex flex-row items-start gap-2 sm:gap-3 p-2 bg-white rounded-lg border border-slate-200"
-                    >
-                      <div className="flex-1 min-w-0 grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        {/* IMEI */}
-                        <div>
-                          <label
-                            htmlFor={`inventory-imei-${variant.id}`}
-                            className={labelClass}
-                          >
-                            IMEI {!isEditMode && `#${index + 1}`}
-                          </label>
-                          <input
-                            id={`inventory-imei-${variant.id}`}
-                            type="text"
-                            inputMode="numeric"
-                            autoComplete="off"
-                            enterKeyHint="next"
-                            onKeyDown={focusNextFieldOnEnter}
-                            required
-                            placeholder="15 digit IMEI"
-                            value={variant.imei}
-                            onChange={(e) =>
-                              handleVariantChange(
-                                variant.id,
-                                "imei",
-                                e.target.value,
-                              )
-                            }
-                            className={inputClass}
-                          />
-                        </div>
-
-                        {/* Warna */}
-                        <div>
-                          <label
-                            htmlFor={`inventory-warna-${variant.id}`}
-                            className={labelClass}
-                          >
-                            Warna
-                          </label>
-                          <ColorInput
-                            id={`inventory-warna-${variant.id}`}
-                            value={variant.warna}
-                            options={colorOptions}
-                            onChange={(warna) =>
-                              handleVariantChange(variant.id, "warna", warna)
-                            }
-                            enterKeyHint={
-                              index < phoneVariants.length - 1
-                                ? "next"
-                                : "done"
-                            }
-                            onKeyDown={
-                              index < phoneVariants.length - 1
-                                ? focusNextFieldOnEnter
-                                : undefined
-                            }
-                            className={inputClass}
-                          />
-                        </div>
-                      </div>
-
-                      {/* Remove button */}
-                      {!isEditMode && phoneVariants.length > 1 && (
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveVariant(variant.id)}
-                          className="flex-shrink-0 mt-[26px] md:mt-6 flex h-11 w-11 md:h-9 md:w-9 items-center justify-center text-red-600 hover:bg-red-50 active:bg-red-100 rounded-lg transition-colors"
-                          title="Hapus HP ini"
-                          aria-label={`Hapus HP #${index + 1}`}
-                        >
-                          <Trash2 className="w-5 h-5 md:w-4 md:h-4" />
-                        </button>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              </div>
+              {!isEditMode && (
+                <button
+                  type="button"
+                  onClick={handleAddVariant}
+                  className="mt-3 flex min-h-10 w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-blue-300 bg-white text-sm font-semibold text-blue-700 hover:bg-blue-100 active:bg-blue-100"
+                >
+                  <Plus className="h-4 w-4" />
+                  Tambah HP
+                </button>
+              )}
             </div>
           </div>
 
           {/* Footer - stays visible at the bottom */}
-          <div className="grid grid-cols-[1fr_2fr] gap-2 px-3 py-2 border-t bg-white flex-shrink-0 sm:flex sm:justify-end sm:px-6">
+          <div className="grid grid-cols-[1fr_2fr] gap-2 px-3 py-2 border-t border-slate-200 bg-slate-50 flex-shrink-0 sm:flex sm:justify-end sm:px-6 sm:py-3">
             <button
               type="button"
               onClick={onClose}
@@ -822,7 +834,9 @@ export const InventoryFormModal = ({
               disabled={isLoading}
               className="min-h-10 sm:min-h-0 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 active:bg-blue-800 text-sm font-semibold shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              {isLoading ? "Menyimpan..." : !isEditMode && phoneVariants.length > 1
+              {isLoading
+                ? "Menyimpan..."
+                : !isEditMode && phoneVariants.length > 1
                   ? `Simpan ${phoneVariants.length} HP`
                   : "Simpan"}
             </button>

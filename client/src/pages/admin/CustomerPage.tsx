@@ -10,6 +10,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { LoadError } from "@/components/LoadError";
 import { SortableTableHead } from "@/components/ui/sortable-head";
 import { applyHeaderSort, type SortField } from "@/lib/sort";
 import {
@@ -27,7 +28,6 @@ import {
 } from "@/components/ui/command";
 import {
   Loader2,
-  AlertCircle,
   Edit2,
   Trash2,
   Plus,
@@ -41,7 +41,7 @@ import {
 import { brandsList } from "@/lib/constants";
 import {
   formatMetodeBayar,
-  getBrandColor,
+  brandLabelStyle, getBrandColor,
   getMetodeBayarColor,
 } from "@/lib/utils";
 import type { Customer, CustomerPurchase } from "@/lib/types";
@@ -140,7 +140,8 @@ export const CustomerPage = () => {
     sorts,
   ]);
 
-  const { data, isLoading, error, isPlaceholderData } = useGetCustomerPurchases(queryParams);
+  const listQuery = useGetCustomerPurchases(queryParams);
+  const { data, isLoading, isPlaceholderData } = listQuery;
   // Old rows stay on screen while a new sort/filter loads; show that it's working
   const isRefreshing = isPlaceholderData;
 
@@ -191,17 +192,11 @@ export const CustomerPage = () => {
     setIsFormOpen(true);
   };
 
-  const handleDeleteCustomer = async (id: number) => {
+  const handleDeleteCustomer = (customer: { id: number; nama: string }) => {
     const confirmed = window.confirm(
-      "Hapus customer ini? Semua data pembelian customer akan dihapus.",
+      `Hapus customer ${customer.nama}? Penjualannya tetap ada, tapi nama customernya jadi kosong.`,
     );
-    if (!confirmed) return;
-    try {
-      await deleteMutation.mutateAsync(id);
-    } catch (error) {
-      console.error("Error deleting customer:", error);
-      alert("Gagal menghapus customer");
-    }
+    if (confirmed) deleteMutation.mutate(customer.id);
   };
 
   const purchases = useMemo(() => data?.data || [], [data]);
@@ -290,11 +285,7 @@ export const CustomerPage = () => {
                           Brand
                         </p>
                         <span
-                          style={{
-                            backgroundColor: getBrandColor(
-                              viewingItem.inventory.brand,
-                            ),
-                          }}
+                          style={brandLabelStyle(viewingItem.inventory.brand)}
                           className="px-2 py-0.5 sm:py-1 rounded text-[10px] sm:text-xs font-medium text-white"
                         >
                           {viewingItem.inventory.brand}
@@ -426,7 +417,7 @@ export const CustomerPage = () => {
             Pelanggan
           </h1>
           <p className="text-xs sm:text-sm text-slate-600">
-            Total: {data?.pagination.total || 0} entri (customer & pembelian)
+            Total: {data?.pagination.total ?? "..."} entri (customer & pembelian)
           </p>
         </div>
         <button
@@ -589,7 +580,7 @@ export const CustomerPage = () => {
                       >
                         <span
                           className="px-2 py-0.5 rounded text-xs sm:text-sm font-medium text-white"
-                          style={{ backgroundColor: getBrandColor(brand) }}
+                          style={brandLabelStyle(brand)}
                         >
                           {brand}
                         </span>
@@ -661,16 +652,12 @@ export const CustomerPage = () => {
 
       {/* Table */}
       <div className="flex min-h-0 flex-1 flex-col">
+        <LoadError queries={[listQuery]} />
         {isLoading ? (
           <div className="flex items-center justify-center h-full">
             <Loader2 className="w-8 h-8 animate-spin text-blue-500" />
           </div>
-        ) : error ? (
-          <div className="flex items-center justify-center h-full">
-            <AlertCircle className="w-8 h-8 text-red-500 mr-2" />
-            <span className="text-red-500">Error loading data</span>
-          </div>
-        ) : purchases.length === 0 ? (
+        ) : !data ? null : purchases.length === 0 ? (
           <div className="flex items-center justify-center h-full text-slate-500">
             Tidak ada data customer
           </div>
@@ -851,7 +838,7 @@ export const CustomerPage = () => {
                           <Edit2 className="w-4 h-4" />
                         </button>
                         <button
-                          onClick={() => handleDeleteCustomer(item.customer.id)}
+                          onClick={() => handleDeleteCustomer(item.customer)}
                           className="inline-flex items-center gap-0.5 p-1 text-red-600 hover:bg-red-50 rounded transition"
                           title="Hapus"
                         >

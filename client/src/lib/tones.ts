@@ -1,5 +1,5 @@
 import { brandsList } from "@/lib/constants";
-import { getBrandColor } from "@/lib/utils";
+import { brandLabelStyle } from "@/lib/utils";
 
 // The selected choice takes the popup's own color (--form)
 const ON = "border-[var(--form,#2563eb)] bg-[var(--form,#2563eb)] text-white";
@@ -20,12 +20,7 @@ export const brandLabel = (brand: string) =>
 
 // A selected brand button takes the brand's own color
 export const brandStyle = (active: boolean, brand: string) => {
-  const color = getBrandColor(brand);
-  if (!active || color === "#e5e7eb") return undefined;
-  return {
-    backgroundColor: color,
-    borderColor: color,
-    // Yellow is too light for white text
-    color: brand.toUpperCase() === "REALME" ? "#1f2937" : "#fff",
-  };
+  const style = brandLabelStyle(brand);
+  if (!active || style.backgroundColor === "#e5e7eb") return undefined;
+  return { ...style, borderColor: style.backgroundColor };
 };

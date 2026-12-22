@@ -21,28 +21,28 @@ export const createInventorySchema = z.preprocess(
   z.object({
     tanggalMasuk: z
       .string()
-      .min(1, "Tanggal masuk is required")
-      .regex(/^\d{4}-\d{2}-\d{2}$/, "Tanggal masuk must be YYYY-MM-DD"),
+      .min(1, "Tanggal masuk harus diisi")
+      .regex(/^\d{4}-\d{2}-\d{2}$/, "Tanggal masuk tidak valid"),
     imei: z
       .string()
-      .min(1, "IMEI is required")
-      .max(20, "IMEI max 20 characters"),
+      .min(1, "IMEI harus diisi")
+      .max(20, "IMEI maksimal 20 huruf"),
     brand: z
       .string()
-      .min(1, "Brand is required")
-      .max(50, "Brand max 50 characters"),
+      .min(1, "Brand harus diisi")
+      .max(50, "Brand maksimal 50 huruf"),
     namaHP: z
       .string()
-      .min(1, "Nama HP is required")
-      .max(100, "Nama HP max 100 characters"),
-    warna: z.string().max(50, "Warna max 50 characters").optional().nullable(),
-    modalAwal: z.number().positive("Modal awal harus diisi dan harus positif"),
+      .min(1, "Nama HP harus diisi")
+      .max(100, "Nama HP maksimal 100 huruf"),
+    warna: z.string().max(50, "Warna maksimal 50 huruf").optional().nullable(),
+    modalAwal: z.number("Modal awal harus diisi").positive("Modal awal harus diisi dan harus positif"),
     cashback: z
       .number()
-      .nonnegative("Cashback cannot be negative")
+      .nonnegative("Cashback tidak boleh minus")
       .optional()
       .nullable(),
-    modalFinal: z.number().positive("Modal final must be positive").optional(),
+    modalFinal: z.number().positive("Modal final harus lebih dari 0").optional(),
   }),
 );
 
@@ -108,12 +108,12 @@ export const updateInventorySchema = z.preprocess(
   z.object({
     tanggalMasuk: z
       .string()
-      .regex(/^\d{4}-\d{2}-\d{2}$/, "Tanggal masuk must be YYYY-MM-DD")
+      .regex(/^\d{4}-\d{2}-\d{2}$/, "Tanggal masuk tidak valid")
       .optional(),
-    imei: z.string().max(20, "IMEI max 20 characters").optional(),
-    brand: z.string().max(50, "Brand max 50 characters").optional(),
-    namaHP: z.string().max(100, "Nama HP max 100 characters").optional(),
-    warna: z.string().max(50, "Warna max 50 characters").optional().nullable(),
+    imei: z.string().max(20, "IMEI maksimal 20 huruf").optional(),
+    brand: z.string().max(50, "Brand maksimal 50 huruf").optional(),
+    namaHP: z.string().max(100, "Nama HP maksimal 100 huruf").optional(),
+    warna: z.string().max(50, "Warna maksimal 50 huruf").optional().nullable(),
     modalAwal: z
       .union([z.number(), z.string()])
       .optional()
