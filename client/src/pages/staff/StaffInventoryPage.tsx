@@ -33,6 +33,7 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 import { brandsList } from "@/lib/constants";
+import { QuickChips } from "@/components/QuickChips";
 import { formatMetodeBayar, getBrandColor, getMetodeBayarColor, normalizeDateInput } from "@/lib/utils";
 import type { InventoryItem } from "@/lib/types";
 
@@ -214,7 +215,7 @@ export const StaffInventoryPage = () => {
   const activeFilterCount = [filters.status, filters.brands.length > 0, filters.tanggal].filter(Boolean).length;
 
   return (
-    <div className="space-y-3 sm:space-y-4 flex h-[calc(100dvh-5.0625rem-var(--bottom-nav))] min-h-[26rem] flex-col sm:h-[calc(100dvh-4.5625rem-var(--bottom-nav))]">
+    <div className="space-y-3 sm:space-y-4 flex h-[calc(100dvh-4.0625rem-var(--bottom-nav))] min-h-[26rem] flex-col sm:h-[calc(100dvh-4.5625rem-var(--bottom-nav))]">
       {/* Page Header */}
       <div className="flex items-center justify-between">
         <div>
@@ -227,8 +228,49 @@ export const StaffInventoryPage = () => {
         </div>
       </div>
 
+      <div className="md:hidden mt-1.5 shrink-0">
+        <QuickChips
+          chips={[
+            ...(
+              [
+                { value: "READY", label: "Ready", color: "#15803d" },
+                { value: "TERJUAL", label: "Terjual", color: "#b91c1c" },
+              ] as const
+            ).map((st) => ({
+              key: st.value,
+              label: st.label,
+              color: st.color,
+              active: filters.status === st.value,
+              onClick: () => {
+                setFilters((prev) => ({
+                  ...prev,
+                  status: prev.status === st.value ? "" : st.value,
+                }));
+                setPage(1);
+              },
+            })),
+            ...brandsList.map((brand) => ({
+              key: brand,
+              label: brand,
+              color: getBrandColor(brand),
+              darkText: ["realme", "infinix"].includes(brand.toLowerCase()),
+              active: filters.brands.includes(brand),
+              onClick: () => {
+                setFilters((prev) => ({
+                  ...prev,
+                  brands: prev.brands.includes(brand)
+                    ? prev.brands.filter((b) => b !== brand)
+                    : [...prev.brands, brand],
+                }));
+                setPage(1);
+              },
+            })),
+          ]}
+        />
+      </div>
+
       {/* Filter & Sort Panel */}
-      <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-2 sm:p-2.5 space-y-2 md:flex md:items-center md:gap-2 md:space-y-0">
+      <div className="bg-white rounded-xl border border-slate-200 shadow-sm max-md:mt-1.5 p-1.5 sm:p-2.5 space-y-2 md:flex md:items-center md:gap-2 md:space-y-0">
         {/* Basic Filters - Compact on mobile */}
         <div
           className={`md:flex-1 grid grid-cols-2 sm:grid-cols-4 gap-2 ${filtersOpen ? "" : "max-sm:[&>*:not(:first-child)]:hidden"}`}

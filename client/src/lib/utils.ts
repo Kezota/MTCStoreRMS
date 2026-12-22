@@ -25,11 +25,11 @@ export function getMetodeBayarColor(metode: string): string {
     case "CASH":
       return "bg-green-100 text-green-800";
     case "TRANSFER_BNI":
-      return "bg-purple-100 text-purple-800";
+      return "bg-orange-100 text-orange-800";
     case "TRANSFER_BRI":
-      return "bg-yellow-100 text-yellow-800";
-    case "TRANSFER_MANDIRI":
       return "bg-blue-100 text-blue-800";
+    case "TRANSFER_MANDIRI":
+      return "bg-violet-100 text-violet-800";
     default:
       return "bg-gray-100 text-gray-800";
   }
@@ -151,4 +151,13 @@ export function getBrandColor(brand: string): string {
     others: "#9333ea",
   };
   return colorMap[key] || "#e5e7eb";
+}
+
+// Today (or N days ago) as YYYY-MM-DD in the shop's own time zone.
+// toISOString() is UTC, which is still "yesterday" before 7 am in Indonesia.
+export function localDate(daysAgo = 0): string {
+  const d = new Date();
+  d.setDate(d.getDate() - daysAgo);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }

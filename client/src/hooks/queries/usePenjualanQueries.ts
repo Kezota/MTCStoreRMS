@@ -13,6 +13,7 @@ interface GetPenjualanParams {
   maxHargaJual?: string;
   minProfit?: string;
   maxProfit?: string;
+  tanggal?: string;
   startDate?: string;
   endDate?: string;
   sortBy?: string;

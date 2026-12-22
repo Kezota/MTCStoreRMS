@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useEffect, useState, useMemo } from "react";
 import { useGetPenjualan } from "@/hooks/queries/usePenjualanQueries";
 import { useGetInventory } from "@/hooks/queries/useInventoryQueries";
 import { PenjualanFormModal } from "@/components/PenjualanFormModal";
@@ -37,14 +37,15 @@ import {
   Eye,
   SlidersHorizontal,
 } from "lucide-react";
+import { useSearchParams } from "react-router-dom";
+import { QuickChips } from "@/components/QuickChips";
 import { brandsList } from "@/lib/constants";
 import {
   getBrandColor,
   normalizeDateInput,
   capitalizeFirstLetter,
   formatMetodeBayar,
-  getMetodeBayarColor,
-} from "@/lib/utils";
+  getMetodeBayarColor, localDate } from "@/lib/utils";
 import type { PenjualanItem, InventoryItem } from "@/lib/types";
 
 interface FilterState {
@@ -126,6 +127,23 @@ export const StaffPenjualanPage = () => {
   }, [filters, sorts, page, limit, searchValue]);
 
   const { data, isLoading, error, isPlaceholderData } = useGetPenjualan(queryParams);
+
+  const today = localDate();
+  const { data: todayData } = useGetPenjualan({ page: 1, limit: 500, tanggal: today });
+  const todayTotal = (todayData?.data || []).reduce(
+    (sum, sale) => sum + Number(sale.hargaJual),
+    0,
+  );
+
+  // The big "Jual" button in the bottom bar links here with ?jual=1
+  const [searchParams, setSearchParams] = useSearchParams();
+  useEffect(() => {
+    if (!searchParams.has("jual")) return;
+    setIsEditMode(false);
+    setEditingItem(null);
+    setIsFormOpen(true);
+    setSearchParams({}, { replace: true });
+  }, [searchParams, setSearchParams]);
   // Old rows stay on screen while a new sort/filter loads; show that it's working
   const isRefreshing = isPlaceholderData;
 
@@ -251,7 +269,7 @@ export const StaffPenjualanPage = () => {
   const activeFilterCount = [filters.metodeBayar, filters.brands.length > 0, filters.tanggal].filter(Boolean).length;
 
   return (
-    <div className="w-full flex h-[calc(100dvh-5.0625rem-var(--bottom-nav))] min-h-[26rem] flex-col sm:h-[calc(100dvh-4.5625rem-var(--bottom-nav))]">
+    <div className="w-full flex h-[calc(100dvh-4.0625rem-var(--bottom-nav))] min-h-[26rem] flex-col sm:h-[calc(100dvh-4.5625rem-var(--bottom-nav))]">
       {/* View Modal */}
       {viewingItem && (
         <div
@@ -474,15 +492,70 @@ export const StaffPenjualanPage = () => {
         </div>
         <button
           onClick={handleOpenCreate}
-          className="flex min-h-9 sm:min-h-11 items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-1.5 sm:py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 active:bg-blue-800 transition font-semibold text-sm shadow-sm"
+          className="hidden md:flex min-h-9 sm:min-h-11 items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-1.5 sm:py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 active:bg-blue-800 transition font-semibold text-sm shadow-sm"
         >
           <Plus className="w-4 h-4 sm:w-5 sm:h-5" />
           Tambah Penjualan
         </button>
       </div>
 
+      <div className="md:hidden mt-1.5 grid shrink-0 grid-cols-2 gap-1.5">
+        <div className="rounded-lg bg-emerald-50 px-2.5 py-1 text-emerald-900">
+          <p className="text-[10px]">Terjual hari ini</p>
+          <p className="text-sm font-bold leading-tight">
+            {todayData?.data?.length ?? 0} HP
+          </p>
+        </div>
+        <div className="rounded-lg bg-blue-50 px-2.5 py-1 text-blue-900">
+          <p className="text-[10px]">Uang masuk hari ini</p>
+          <p className="text-sm font-bold leading-tight">
+            Rp {todayTotal.toLocaleString("id-ID")}
+          </p>
+        </div>
+      </div>
+      <div className="md:hidden mt-1.5 shrink-0">
+        <QuickChips
+          chips={[
+            ...[
+              { label: "Hari ini", date: today },
+              { label: "Kemarin", date: localDate(1) },
+            ].map((d) => ({
+              key: d.label,
+              label: d.label,
+              color: "#047857",
+              active: filters.tanggal === d.date,
+              onClick: () => {
+                setFilters((prev) => ({
+                  ...prev,
+                  tanggal: prev.tanggal === d.date ? "" : d.date,
+                }));
+                setPage(1);
+              },
+            })),
+            ...[
+              { value: "CASH", label: "Cash", color: "#15803d" },
+              { value: "TRANSFER_BNI", label: "BNI", color: "#c2410c" },
+              { value: "TRANSFER_BRI", label: "BRI", color: "#1d4ed8" },
+              { value: "TRANSFER_MANDIRI", label: "Mandiri", color: "#6d28d9" },
+            ].map((m) => ({
+              key: m.value,
+              label: m.label,
+              color: m.color,
+              active: filters.metodeBayar === m.value,
+              onClick: () => {
+                setFilters((prev) => ({
+                  ...prev,
+                  metodeBayar: prev.metodeBayar === m.value ? "" : m.value,
+                }));
+                setPage(1);
+              },
+            })),
+          ]}
+        />
+      </div>
+
       {/* Filter & Sort Panel */}
-      <div className="bg-white rounded-xl border border-slate-200 shadow-sm my-2 sm:my-3 p-2 sm:p-2.5 space-y-2 md:flex md:items-center md:gap-2 md:space-y-0">
+      <div className="bg-white rounded-xl border border-slate-200 shadow-sm my-1.5 sm:my-3 p-1.5 sm:p-2.5 space-y-2 md:flex md:items-center md:gap-2 md:space-y-0">
         {/* Basic Filters - Compact on mobile */}
         <div
           className={`md:flex-1 grid grid-cols-2 sm:grid-cols-4 gap-2 ${filtersOpen ? "" : "max-sm:[&>*:not(:first-child)]:hidden"}`}

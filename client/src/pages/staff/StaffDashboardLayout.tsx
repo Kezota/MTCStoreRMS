@@ -79,7 +79,7 @@ export const StaffDashboardLayout = () => {
       </nav>
 
       {/* Main Content */}
-      <main className="w-full mx-auto px-3 pt-4 pb-[calc(1rem+var(--bottom-nav))] sm:px-6 sm:pt-3 sm:pb-[calc(0.75rem+var(--bottom-nav))] lg:px-12">
+      <main className="w-full mx-auto px-2 pt-2 pb-[calc(0.5rem+var(--bottom-nav))] sm:px-6 sm:pt-3 sm:pb-[calc(0.75rem+var(--bottom-nav))] lg:px-12">
         <Outlet />
       </main>
 
