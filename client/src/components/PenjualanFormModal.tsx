@@ -3,6 +3,7 @@ import {
   useEffect,
   useMemo,
   useCallback,
+  type CSSProperties,
   type FormEvent,
   type KeyboardEvent,
 } from "react";
@@ -22,6 +23,7 @@ import {
 } from "@/components/ui/dialog";
 import {
   Popover,
+  PopoverAnchor,
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
@@ -33,7 +35,11 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command";
+import { DateStepper } from "@/components/DateStepper";
 import { cn, getBrandColor, normalizeDateInput, localDate } from "@/lib/utils";
+import {
+  tone,
+} from "@/lib/tones";
 
 interface PenjualanFormModalProps {
   isOpen: boolean;
@@ -65,18 +71,16 @@ const fieldBase =
 const inputClass = `${fieldBase} px-3`;
 const moneyInputClass = `${fieldBase} pl-10 pr-3`;
 const triggerClass = `${inputClass} text-left flex items-center justify-between gap-2`;
-const commandItemClass = "py-3 md:py-1.5";
-const sectionTitleClass = "text-xs sm:text-sm font-semibold text-slate-800";
+const commandItemClass = "py-1.5";
+const optionalButtonClass =
+  "flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-lg border border-dashed border-slate-300 text-sm font-semibold text-slate-600 active:bg-slate-100";
 
 const METODE_BAYAR_CHOICES = [
-  { value: "CASH", label: "Cash", on: "border-green-700 bg-green-700", off: "border-green-200 bg-green-50 text-green-800" },
-  { value: "TRANSFER_BNI", label: "TF BNI", on: "border-orange-700 bg-orange-700", off: "border-orange-200 bg-orange-50 text-orange-800" },
-  { value: "TRANSFER_BRI", label: "TF BRI", on: "border-blue-700 bg-blue-700", off: "border-blue-200 bg-blue-50 text-blue-800" },
-  { value: "TRANSFER_MANDIRI", label: "TF Mandiri", on: "border-violet-700 bg-violet-700", off: "border-violet-200 bg-violet-50 text-violet-800" },
+  { value: "CASH", label: "Cash" },
+  { value: "TRANSFER_BNI", label: "TF BNI" },
+  { value: "TRANSFER_BRI", label: "TF BRI" },
+  { value: "TRANSFER_MANDIRI", label: "TF Mandiri" },
 ];
-
-// One-tap price suggestions: what the shop paid plus this much
-const MARGINS = [100_000, 200_000, 300_000];
 
 // On phones the keyboard's "next" key sends Enter, which would submit the
 // form early. On touch devices move focus to the next field instead.
@@ -117,10 +121,11 @@ export const PenjualanFormModal = ({
     keterangan: "",
   });
 
-  const [brandPick, setBrandPick] = useState("");
+  const [noteShown, setNoteShown] = useState(false);
+  const [phoneShown, setPhoneShown] = useState(false);
   const [searchInput, setSearchInput] = useState("");
+  const [inventoryOpen, setInventoryOpen] = useState(false);
   const [customerMode, setCustomerMode] = useState<"existing" | "new">("new");
-  const [customerOpen, setCustomerOpen] = useState(false);
   const [customerSearchInput, setCustomerSearchInput] = useState("");
   const [diskonOpen, setDiskonOpen] = useState(false);
 
@@ -170,7 +175,8 @@ export const PenjualanFormModal = ({
       setCustomerSearchInput("");
       setSearchInput("");
       setDiskonOpen(false);
-      setBrandPick("");
+      setNoteShown(false);
+      setPhoneShown(false);
     }
   }, [isOpen, isEditMode]);
 
@@ -244,11 +250,6 @@ export const PenjualanFormModal = ({
     [customerData],
   );
 
-  const selectedCustomer = useMemo(
-    () => customerOptions.find((cust) => cust.id === form.customerId),
-    [customerOptions, form.customerId],
-  );
-
   // Filter inventory options based on search with smart IMEI prioritization
   // Only show READY items (not TERJUAL)
   const filteredInventory = useMemo(() => {
@@ -277,26 +278,8 @@ export const PenjualanFormModal = ({
     });
   }, [inventoryOptions, searchInput]);
 
-  const readyBrands = useMemo(
-    () =>
-      [
-        ...new Set(
-          inventoryOptions
-            .filter((inv) => inv.status === "READY")
-            .map((inv) => inv.brand),
-        ),
-      ].sort(),
-    [inventoryOptions],
-  );
-  const shownInventory = brandPick
-    ? filteredInventory.filter((inv) => inv.brand === brandPick)
-    : filteredInventory;
-  const selectedModal =
-    Number(selectedInventory?.modalFinal) ||
-    Number(selectedInventory?.modalAwal) ||
-    0;
+  const showNote = noteShown || !!form.keterangan;
 
-  // Calculate profit automatically
   const calculatedProfit = useMemo(() => {
     if (!selectedInventory || !form.hargaJual) return 0;
 
@@ -430,14 +413,21 @@ export const PenjualanFormModal = ({
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="flex w-[calc(100%-1.5rem)] max-h-[90dvh] sm:max-h-[90vh] flex-col gap-0 overflow-hidden rounded-xl border p-0 max-w-lg sm:max-w-3xl [&>button:last-child]:hidden">
-        <DialogHeader className="flex-row items-center justify-between gap-2 space-y-0 px-4 sm:px-6 py-2 sm:py-3 border-b bg-white text-left flex-shrink-0">
+      <DialogContent
+        style={{ "--form": "#047857" } as CSSProperties}
+        // Focus the popup itself, so the close button isn't ringed on open
+        onOpenAutoFocus={(e) => {
+          e.preventDefault();
+          (e.currentTarget as HTMLElement).focus();
+        }}
+        className="flex w-[calc(100%-1.5rem)] max-h-[90dvh] sm:max-h-[90vh] flex-col gap-0 overflow-hidden rounded-xl border p-0 max-w-lg sm:max-w-3xl [&>button:last-child]:hidden">
+        <DialogHeader className="flex-row items-center justify-between gap-2 space-y-0 px-4 sm:px-6 py-2 sm:py-3 bg-emerald-700 text-white text-left flex-shrink-0">
           <DialogTitle className="text-base sm:text-lg">
             {isEditMode ? "Edit Penjualan" : "Tambah Penjualan"}
           </DialogTitle>
           <DialogClose
             aria-label="Tutup"
-            className="-mr-2 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900 active:bg-slate-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+            className="-mr-2 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-white/80 hover:bg-white/15 hover:text-white active:bg-white/25 focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
           >
             <X className="h-5 w-5" />
           </DialogClose>
@@ -451,117 +441,111 @@ export const PenjualanFormModal = ({
             <div className="space-y-3">
               {/* 1. HP yang dijual */}
               <div>
-                <span className={labelClass}>HP yang dijual</span>
-                {selectedInventory ? (
-                  <div className="flex items-center gap-2 rounded-lg border-2 border-emerald-600 bg-emerald-50 p-2">
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1.5">
-                        <span
-                          className="h-2.5 w-2.5 shrink-0 rounded-full"
-                          style={{
-                            backgroundColor: getBrandColor(selectedInventory.brand),
-                          }}
-                        />
-                        <span className="text-sm font-semibold text-slate-900 break-words">
-                          {selectedInventory.namaHP}
-                        </span>
-                      </div>
-                      <p className="text-xs text-slate-600">
-                        {selectedInventory.brand}
-                        {selectedInventory.warna
-                          ? ` • ${selectedInventory.warna}`
-                          : ""}
-                        {" • "}
-                        <span className="font-mono">{selectedInventory.imei}</span>
-                      </p>
-                    </div>
+                <label className={labelClass}>HP yang dijual</label>
+                <Popover open={inventoryOpen} onOpenChange={setInventoryOpen}>
+                  <PopoverTrigger asChild>
                     <button
                       type="button"
-                      onClick={() =>
-                        setForm((prev) => ({ ...prev, inventoryId: null }))
-                      }
-                      className="min-h-9 shrink-0 rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700"
-                    >
-                      Ganti
-                    </button>
-                  </div>
-                ) : (
-                  <div className="space-y-1.5">
-                    <div className="flex gap-1.5 overflow-x-auto [scrollbar-width:none]">
-                      {["", ...readyBrands].map((brand) => (
-                        <button
-                          key={brand}
-                          type="button"
-                          aria-pressed={brandPick === brand}
-                          onClick={() => setBrandPick(brand)}
-                          className={cn(
-                            "flex h-9 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold",
-                            brandPick === brand
-                              ? "border-slate-900 bg-slate-900 text-white"
-                              : "border-slate-300 bg-white text-slate-700",
-                          )}
-                        >
-                          {brand && (
-                            <span
-                              className="h-2 w-2 rounded-full"
-                              style={{ backgroundColor: getBrandColor(brand) }}
-                            />
-                          )}
-                          {brand || "Semua"}
-                        </button>
-                      ))}
-                    </div>
-                    <input
-                      type="search"
-                      aria-label="Cari HP"
-                      autoComplete="off"
-                      enterKeyHint="search"
-                      onKeyDown={(e) => e.key === "Enter" && e.preventDefault()}
-                      placeholder="Cari IMEI atau nama HP"
-                      value={searchInput}
-                      onChange={(e) => setSearchInput(e.target.value)}
-                      className={inputClass}
-                    />
-                    <div className="max-h-44 divide-y divide-slate-100 overflow-y-auto rounded-lg border border-slate-200">
-                      {shownInventory.length === 0 && (
-                        <p className="p-3 text-center text-xs text-slate-500">
-                          Tidak ada HP yang ditemukan.
-                        </p>
+                      className={cn(
+                        triggerClass,
+                        !selectedInventory && "text-slate-400",
                       )}
-                      {shownInventory.slice(0, 50).map((inv) => (
-                        <button
-                          key={inv.id}
-                          type="button"
-                          onClick={() => {
-                            setForm((prev) => ({ ...prev, inventoryId: inv.id }));
-                            setSearchInput("");
-                          }}
-                          className="flex w-full items-center gap-2 px-2.5 py-1.5 text-left active:bg-emerald-50"
-                        >
-                          <span
-                            className="h-2.5 w-2.5 shrink-0 rounded-full"
-                            style={{ backgroundColor: getBrandColor(inv.brand) }}
-                          />
-                          <span className="min-w-0 flex-1">
-                            <span className="block text-sm font-medium break-words">
-                              {inv.namaHP}
-                            </span>
-                            <span className="block text-xs text-slate-500">
-                              {inv.warna || "Tanpa warna"} • {inv.imei}
-                            </span>
-                          </span>
-                        </button>
-                      ))}
+                    >
+                      <span className="truncate">
+                        {selectedInventory
+                          ? "Ganti HP..."
+                          : "Ketik IMEI atau nama HP..."}
+                      </span>
+                      <ChevronsUpDown className="h-4 w-4 shrink-0 opacity-50" />
+                    </button>
+                  </PopoverTrigger>
+                  <PopoverContent
+                    side="bottom"
+                    className="w-[var(--radix-popover-trigger-width)] p-0"
+                    align="start"
+                  >
+                    <Command shouldFilter={false}>
+                      <CommandInput
+                        className="h-9"
+                        placeholder="Cari IMEI, Nama HP, atau Brand..."
+                        value={searchInput}
+                        onValueChange={setSearchInput}
+                        autoComplete="off"
+                      />
+                      <CommandList className="max-h-48">
+                        <CommandEmpty>Tidak ada HP yang ditemukan.</CommandEmpty>
+                        <CommandGroup>
+                          {filteredInventory.map((inv) => (
+                            <CommandItem
+                              key={inv.id}
+                              value={String(inv.id)}
+                              onSelect={() => {
+                                setForm({ ...form, inventoryId: inv.id });
+                                setInventoryOpen(false);
+                                setSearchInput("");
+                              }}
+                              className={commandItemClass}
+                            >
+                              <div className="flex flex-col text-xs leading-tight">
+                                <div className="font-medium">
+                                  {inv.imei} - {inv.namaHP}
+                                </div>
+                                <div className="text-slate-500 text-[11px]">
+                                  {inv.brand} • {inv.warna || "Tanpa warna"}
+                                </div>
+                              </div>
+                            </CommandItem>
+                          ))}
+                        </CommandGroup>
+                      </CommandList>
+                    </Command>
+                  </PopoverContent>
+                </Popover>
+                {selectedInventory && (
+                  <div className="mt-2 rounded-lg border border-blue-200 bg-blue-50/60 p-3">
+                    <div className="flex items-center gap-2">
+                      <span
+                        className="shrink-0 rounded px-2 py-0.5 text-xs font-semibold text-white"
+                        style={{
+                          backgroundColor: getBrandColor(selectedInventory.brand),
+                        }}
+                      >
+                        {selectedInventory.brand}
+                      </span>
+                      <span className="text-sm font-semibold text-slate-900 break-words">
+                        {selectedInventory.namaHP}
+                      </span>
                     </div>
+                    <p className="mt-1 text-xs text-slate-600">
+                      IMEI{" "}
+                      <span className="font-mono">{selectedInventory.imei}</span>
+                      {selectedInventory.warna
+                        ? ` • ${selectedInventory.warna}`
+                        : ""}
+                    </p>
                   </div>
                 )}
               </div>
 
               {/* 2. Harga */}
               <div>
-                <label htmlFor="penjualan-harga-jual" className={labelClass}>
+                <div className="flex items-end justify-between gap-2">
+                <label
+                  htmlFor="penjualan-harga-jual"
+                  className={labelClass}
+                >
                   Harga Jual
                 </label>
+                  {!(diskonOpen || form.diskon) && (
+                    <button
+                      type="button"
+                      onClick={() => setDiskonOpen(true)}
+                      className="mb-1 text-xs font-semibold text-blue-600"
+                    >
+                      + Diskon
+                    </button>
+                  )}
+                </div>
                 <div className="relative">
                   <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-slate-500 pointer-events-none">
                     Rp
@@ -582,36 +566,9 @@ export const PenjualanFormModal = ({
                         hargaJual: e.target.value,
                       })
                     }
-                    className={cn(moneyInputClass, "font-semibold")}
+                    className={cn(moneyInputClass, "text-lg font-bold tabular-nums")}
                   />
                 </div>
-
-                {selectedModal > 0 && (
-                  <div className="mt-1.5 grid grid-cols-3 gap-1.5">
-                    {MARGINS.map((margin) => {
-                      const price = String(Math.round(selectedModal + margin));
-                      const active = parseFromRupiah(form.hargaJual) === price;
-                      return (
-                        <button
-                          key={margin}
-                          type="button"
-                          aria-pressed={active}
-                          onClick={() =>
-                            setForm((prev) => ({ ...prev, hargaJual: price }))
-                          }
-                          className={cn(
-                            "min-h-9 rounded-lg border text-xs font-semibold",
-                            active
-                              ? "border-emerald-700 bg-emerald-700 text-white"
-                              : "border-emerald-200 bg-emerald-50 text-emerald-900",
-                          )}
-                        >
-                          {formatToRupiah(price)}
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
 
                 {diskonOpen || form.diskon ? (
                   <div className="mt-3">
@@ -641,16 +598,7 @@ export const PenjualanFormModal = ({
                       />
                     </div>
                   </div>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => setDiskonOpen(true)}
-                    className="mt-2 inline-flex min-h-9 items-center gap-1 rounded-lg px-1 text-sm font-medium text-blue-600 hover:text-blue-700"
-                  >
-                    <Plus className="h-4 w-4" />
-                    Tambah diskon
-                  </button>
-                )}
+                ) : null}
 
                 {!hideProfit && selectedInventory && form.hargaJual && (
                   <div
@@ -661,7 +609,8 @@ export const PenjualanFormModal = ({
                       calculatedProfit === 0 && "text-slate-600",
                     )}
                   >
-                    Profit: Rp {formatToRupiah(form.profit)}
+                    {calculatedProfit < 0 ? "Rugi" : "Profit"}: Rp{" "}
+                    {formatToRupiah(form.profit)}
                   </div>
                 )}
               </div>
@@ -687,7 +636,7 @@ export const PenjualanFormModal = ({
                         }
                         className={cn(
                           "min-h-9 rounded-lg border px-1 text-xs sm:text-sm font-semibold transition",
-                          active ? `${choice.on} text-white` : choice.off,
+                          tone(active),
                         )}
                       >
                         {choice.label}
@@ -702,217 +651,159 @@ export const PenjualanFormModal = ({
                 <label htmlFor="penjualan-tanggal" className={labelClass}>
                   Tanggal
                 </label>
-                <div className="flex gap-1.5">
-                  {["Hari ini", "Kemarin"].map((label, daysAgo) => {
-                    const active = form.tanggal === localDate(daysAgo);
-                    return (
-                      <button
-                        key={label}
-                        type="button"
-                        aria-pressed={active}
-                        onClick={() =>
-                          setForm((prev) => ({
-                            ...prev,
-                            tanggal: localDate(daysAgo),
-                          }))
-                        }
-                        className={cn(
-                          "shrink-0 rounded-lg border px-2.5 text-xs font-semibold",
-                          active
-                            ? "border-slate-900 bg-slate-900 text-white"
-                            : "border-slate-300 bg-white text-slate-700",
-                        )}
-                      >
-                        {label}
-                      </button>
-                    );
-                  })}
-                <input
+                <DateStepper
                   id="penjualan-tanggal"
-                  type="date"
-                  required
                   value={form.tanggal}
-                  onChange={(e) =>
-                    setForm({ ...form, tanggal: e.target.value })
+                  onChange={(tanggal) =>
+                    setForm((prev) => ({ ...prev, tanggal }))
                   }
-                  className={cn(inputClass, "min-w-0 flex-1")}
                 />
-                </div>
               </div>
 
               {/* 4. Customer */}
-              <div className="space-y-2">
-                <div className="flex items-baseline justify-between gap-2">
-                  <span className={sectionTitleClass}>Customer</span>
-                  <span className="text-xs text-slate-500">boleh dikosongkan</span>
+              {/* 4. Customer: a new one by default, or pick a match */}
+              <div className="space-y-1.5">
+                <div className="flex items-end justify-between gap-2">
+                  <label htmlFor="penjualan-customer-nama" className={labelClass}>
+                    Nama customer
+                  </label>
+                  {!form.customerId && !phoneShown && !form.customerNomorHP && (
+                    <button
+                      type="button"
+                      onClick={() => setPhoneShown(true)}
+                      className="mb-1 text-xs font-semibold text-blue-600"
+                    >
+                      + No. HP
+                    </button>
+                  )}
                 </div>
-                <div className="grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-1">
-                  <button
-                    type="button"
-                    aria-pressed={customerMode === "new"}
-                    onClick={() => {
-                      setCustomerMode("new");
-                      setForm((prev) => ({
-                        ...prev,
-                        customerId: null,
-                      }));
-                    }}
-                    className={cn(
-                      "min-h-8 rounded-md text-xs sm:text-sm font-medium transition",
-                      customerMode === "new"
-                        ? "bg-white text-slate-900 shadow-sm"
-                        : "text-slate-600",
-                    )}
+                <Popover
+                  open={
+                    !form.customerId &&
+                    customerSearchValue.length >= 2 &&
+                    customerOptions.length > 0
+                  }
+                  onOpenChange={(open) => !open && setCustomerSearchInput("")}
+                >
+                  <PopoverAnchor asChild>
+                <input
+                  id="penjualan-customer-nama"
+                  type="text"
+                  autoComplete="off"
+                  autoCapitalize="words"
+                  enterKeyHint="next"
+                  onKeyDown={focusNextFieldOnEnter}
+                  placeholder="Ketik nama customer"
+                  value={form.customerNama}
+                  onChange={(e) => {
+                    const nama = e.target.value;
+                    // Typing again means "not that person": back to a new one
+                    setCustomerMode("new");
+                    setCustomerSearchInput(nama);
+                    setForm((prev) => ({
+                      ...prev,
+                      customerNama: nama,
+                      customerNomorHP: prev.customerId ? "" : prev.customerNomorHP,
+                      customerId: null,
+                    }));
+                  }}
+                  className={inputClass}
+                />
+                  </PopoverAnchor>
+                  <PopoverContent
+                    side="bottom"
+                    align="start"
+                    className="w-[var(--radix-popover-trigger-width)] p-1"
+                    // Keep typing in the name field while the list is open
+                    onOpenAutoFocus={(e) => e.preventDefault()}
                   >
-                    Customer baru
-                  </button>
-                  <button
-                    type="button"
-                    aria-pressed={customerMode === "existing"}
-                    onClick={() => {
-                      setCustomerMode("existing");
-                      setForm((prev) => ({
-                        ...prev,
-                        customerNama: "",
-                        customerNomorHP: "",
-                      }));
-                    }}
-                    className={cn(
-                      "min-h-8 rounded-md text-xs sm:text-sm font-medium transition",
-                      customerMode === "existing"
-                        ? "bg-white text-slate-900 shadow-sm"
-                        : "text-slate-600",
-                    )}
-                  >
-                    Sudah pernah beli
-                  </button>
-                </div>
-
-                {customerMode === "existing" ? (
-                  <div>
-                    <Popover open={customerOpen} onOpenChange={setCustomerOpen}>
-                      <PopoverTrigger asChild>
-                        <button
-                          type="button"
-                          className={cn(
-                            triggerClass,
-                            !selectedCustomer && "text-slate-400",
+                        <div className="max-h-48 overflow-y-auto overscroll-contain">
+                          <button
+                            type="button"
+                            // Keeps the typed name and closes the list
+                            onClick={() => setCustomerSearchInput("")}
+                            className="flex w-full items-center gap-1.5 rounded-sm border-b border-slate-100 px-2 py-2 text-left text-xs font-semibold text-blue-600 active:bg-slate-100"
+                          >
+                            <Plus className="h-3.5 w-3.5 shrink-0" />
+                            <span className="break-words">
+                              Tambah baru: {form.customerNama.trim()}
+                            </span>
+                          </button>
+                          {customerOptions.map((cust) => (
+                            <button
+                              key={cust.id}
+                              type="button"
+                              onClick={() => {
+                                setCustomerMode("existing");
+                                setCustomerSearchInput("");
+                                setForm((prev) => ({
+                                  ...prev,
+                                  customerId: cust.id,
+                                  customerNama: cust.nama,
+                                  customerNomorHP: cust.nomorHP || "",
+                                }));
+                              }}
+                              className="block w-full rounded-sm px-2 py-1.5 text-left text-xs leading-tight hover:bg-slate-100 active:bg-slate-100"
+                            >
+                              <span className="block font-medium break-words">
+                                {cust.nama}
+                              </span>
+                              <span className="block text-[11px] text-slate-500">
+                                {cust.nomorHP || "Tanpa nomor"}
+                              </span>
+                            </button>
+                          ))}
+                          {customerOptions.length >= 20 && (
+                            <p className="px-2 py-1.5 text-[11px] text-slate-500">
+                              Masih ada lagi, ketik nama lebih lengkap
+                            </p>
                           )}
-                        >
-                          <span className="truncate">
-                            {selectedCustomer
-                              ? `${selectedCustomer.nama}${selectedCustomer.nomorHP ? ` - ${selectedCustomer.nomorHP}` : ""}`
-                              : "Cari nama atau nomor HP..."}
-                          </span>
-                          <ChevronsUpDown className="h-4 w-4 shrink-0 opacity-50" />
-                        </button>
-                      </PopoverTrigger>
-                      <PopoverContent
-                        side="bottom"
-                        className="w-[var(--radix-popover-trigger-width)] p-0"
-                        align="start"
-                      >
-                        <Command shouldFilter={false}>
-                          <CommandInput
-                            placeholder="Cari nama atau nomor HP..."
-                            value={customerSearchInput}
-                            onValueChange={setCustomerSearchInput}
-                            autoComplete="off"
-                          />
-                          <CommandList>
-                            <CommandEmpty>
-                              Tidak ada customer yang ditemukan.
-                            </CommandEmpty>
-                            <CommandGroup>
-                              {customerOptions.map((cust) => (
-                                <CommandItem
-                                  key={cust.id}
-                                  value={String(cust.id)}
-                                  onSelect={() => {
-                                    setForm((prev) => ({
-                                      ...prev,
-                                      customerId: cust.id,
-                                      customerNama: cust.nama,
-                                      customerNomorHP: cust.nomorHP || "",
-                                    }));
-                                    setCustomerOpen(false);
-                                    setCustomerSearchInput("");
-                                  }}
-                                  className={commandItemClass}
-                                >
-                                  <div className="flex flex-col text-sm">
-                                    <div className="font-medium">
-                                      {cust.nama}
-                                    </div>
-                                    <div className="text-slate-500 text-xs">
-                                      {cust.nomorHP}
-                                    </div>
-                                  </div>
-                                </CommandItem>
-                              ))}
-                            </CommandGroup>
-                          </CommandList>
-                        </Command>
-                      </PopoverContent>
-                    </Popover>
-                  </div>
+                        </div>
+                  </PopoverContent>
+                </Popover>
+                {form.customerId ? (
+                  <p className="text-xs font-medium text-emerald-700">
+                    Customer lama dipilih
+                    {form.customerNomorHP ? ` • ${form.customerNomorHP}` : ""}
+                  </p>
                 ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label
-                        htmlFor="penjualan-customer-nama"
-                        className={labelClass}
-                      >
-                        Nama
-                      </label>
-                      <input
-                        id="penjualan-customer-nama"
-                        type="text"
-                        autoComplete="off"
-                        autoCapitalize="words"
-                        enterKeyHint="next"
-                        onKeyDown={focusNextFieldOnEnter}
-                        value={form.customerNama}
-                        onChange={(e) =>
-                          setForm((prev) => ({
-                            ...prev,
-                            customerNama: e.target.value,
-                          }))
-                        }
-                        placeholder="Nama customer"
-                        className={inputClass}
-                      />
-                    </div>
-                    <div>
-                      <label
-                        htmlFor="penjualan-customer-nomor-hp"
-                        className={labelClass}
-                      >
-                        Nomor HP
-                      </label>
-                      <input
-                        id="penjualan-customer-nomor-hp"
-                        type="tel"
-                        inputMode="tel"
-                        autoComplete="off"
-                        enterKeyHint="next"
-                        onKeyDown={focusNextFieldOnEnter}
-                        value={form.customerNomorHP}
-                        onChange={(e) =>
-                          setForm((prev) => ({
-                            ...prev,
-                            customerNomorHP: e.target.value,
-                          }))
-                        }
-                        placeholder="contoh: 081234567890"
-                        className={inputClass}
-                      />
-                    </div>
-                  </div>
+                  <>
+                    {(phoneShown || !!form.customerNomorHP) && (
+                    <input
+                      aria-label="Nomor HP customer"
+                      type="tel"
+                      inputMode="tel"
+                      autoComplete="off"
+                      enterKeyHint="next"
+                      onKeyDown={focusNextFieldOnEnter}
+                      placeholder="Nomor HP"
+                      value={form.customerNomorHP}
+                      onChange={(e) =>
+                        setForm((prev) => ({
+                          ...prev,
+                          customerNomorHP: e.target.value,
+                        }))
+                      }
+                      className={inputClass}
+                    />
+                    )}
+                  </>
                 )}
               </div>
 
+              {!showNote && (
+                <button
+                  type="button"
+                  onClick={() => setNoteShown(true)}
+                  className={cn(optionalButtonClass, "w-full")}
+                >
+                  <Plus className="h-4 w-4" />
+                  Catatan
+                </button>
+              )}
+
               {/* 5. Lain-lain */}
+              {showNote && (
               <div>
                 <div>
                   <label htmlFor="penjualan-keterangan" className={labelClass}>
@@ -932,11 +823,12 @@ export const PenjualanFormModal = ({
                   />
                 </div>
               </div>
+              )}
             </div>
           </div>
 
           {/* Footer - stays visible at the bottom */}
-          <div className="grid grid-cols-[1fr_2fr] gap-2 px-3 py-2 border-t bg-slate-50 flex-shrink-0 sm:flex sm:justify-end sm:px-6">
+          <div className="grid grid-cols-[1fr_2fr] gap-2 px-3 py-2 border-t bg-white flex-shrink-0 sm:flex sm:justify-end sm:px-6">
             <button
               type="button"
               onClick={onClose}
@@ -947,13 +839,9 @@ export const PenjualanFormModal = ({
             <button
               type="submit"
               disabled={isLoading}
-              className="min-h-10 sm:min-h-0 px-4 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 active:bg-emerald-800 text-sm font-semibold shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
+              className="min-h-10 sm:min-h-0 px-4 py-2 bg-emerald-700 text-white rounded-lg hover:bg-emerald-800 active:bg-emerald-900 text-sm font-semibold shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              {isLoading
-                ? "Menyimpan..."
-                : form.hargaJual
-                  ? `Simpan • Rp ${formatToRupiah(form.hargaJual)}`
-                  : "Simpan"}
+              {isLoading ? "Menyimpan..." : "Simpan"}
             </button>
           </div>
         </form>

@@ -35,7 +35,7 @@ export const MonthlyFinanceTable = ({
 
   return (
     <div className="bg-white rounded-xl border border-slate-200 p-3 sm:p-4 lg:p-5 shadow-sm">
-      <div className="flex items-center justify-between mb-2 sm:mb-3 lg:mb-4 flex-col sm:flex-row gap-2 sm:gap-0">
+      <div className="flex items-center justify-between mb-2 sm:mb-3 lg:mb-4 gap-2">
         <h3 className="text-xs sm:text-sm lg:text-base font-semibold text-gray-900">
           📅 Keuangan Per Bulan
         </h3>

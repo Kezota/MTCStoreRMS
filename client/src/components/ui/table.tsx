@@ -1,6 +1,7 @@
 import * as React from "react"
 
 import { cn } from "@/lib/utils"
+import { useColumnToggle } from "@/components/ui/column-toggle"
 
 interface TableProps extends React.HTMLAttributes<HTMLTableElement> {
   // Scroll the rows inside the table's own box. Put the Table in a
@@ -24,6 +25,8 @@ const Table = React.forwardRef<HTMLTableElement, TableProps>(
       )
     }, [])
 
+    const columns = useColumnToggle(scrollRef, fitScreen)
+
     React.useEffect(() => {
       const el = scrollRef.current
       if (!el) return
@@ -40,6 +43,7 @@ const Table = React.forwardRef<HTMLTableElement, TableProps>(
           "relative w-full",
           fitScreen && "flex min-h-0 flex-1 flex-col"
         )}
+        data-cols={columns.id}
       >
         <div
           ref={scrollRef}
@@ -58,17 +62,20 @@ const Table = React.forwardRef<HTMLTableElement, TableProps>(
         <div
           aria-hidden
           className={cn(
-            "pointer-events-none absolute inset-y-0 left-0 z-20 w-8 bg-gradient-to-r from-slate-900/20 via-slate-900/5 to-transparent transition-opacity duration-200",
+            "pointer-events-none absolute top-0 left-0 z-20 w-8 bg-gradient-to-r from-slate-900/20 via-slate-900/5 to-transparent transition-opacity duration-200",
+            columns.control ? "bottom-8" : "bottom-0",
             more.left ? "opacity-100" : "opacity-0"
           )}
         />
         <div
           aria-hidden
           className={cn(
-            "pointer-events-none absolute inset-y-0 right-0 z-20 w-8 bg-gradient-to-l from-slate-900/20 via-slate-900/5 to-transparent transition-opacity duration-200",
+            "pointer-events-none absolute top-0 right-0 z-20 w-8 bg-gradient-to-l from-slate-900/20 via-slate-900/5 to-transparent transition-opacity duration-200",
+            columns.control ? "bottom-8" : "bottom-0",
             more.right ? "opacity-100" : "opacity-0"
           )}
         />
+        {columns.control}
       </div>
     )
   }

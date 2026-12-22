@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { tone } from "@/lib/tones";
 import { useGetPenjualan } from "@/hooks/queries/usePenjualanQueries";
 import { useGetInventory } from "@/hooks/queries/useInventoryQueries";
 import { Package } from "lucide-react";
@@ -496,7 +497,7 @@ export const LaporanPage = () => {
   const periodLabel = `${formatPeriodDate(startDate)} – ${formatPeriodDate(endDate)}`;
 
   return (
-    <div className="space-y-3 sm:space-y-4 md:px-8 lg:px-12 xl:px-20">
+    <div className="space-y-2 sm:space-y-4 md:px-8 lg:px-12 xl:px-20">
       <FilterSection
         startDate={startDate}
         endDate={endDate}
@@ -521,14 +522,14 @@ export const LaporanPage = () => {
         </div>
       ) : (
         <>
-          <div className="relative overflow-hidden rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 p-4 sm:p-5 text-white shadow-md">
+          <div className="relative overflow-hidden rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-3 py-2 sm:p-5 text-white shadow-md">
             <Package className="pointer-events-none absolute -right-3 -bottom-5 h-28 w-28 text-white/10" />
-            <div className="relative flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div className="relative flex flex-row flex-wrap items-center justify-between gap-1.5 sm:gap-3">
               <div>
                 <p className="text-xs sm:text-sm text-emerald-50/90 font-medium">
                   Nilai Stok READY Saat Ini
                 </p>
-                <h3 className="text-2xl lg:text-3xl font-bold mt-1">
+                <h3 className="text-xl lg:text-3xl font-bold sm:mt-1">
                   {formatRupiah(readyStockSummary.value)}
                 </h3>
               </div>
@@ -539,11 +540,28 @@ export const LaporanPage = () => {
             </div>
           </div>
 
-          <SummaryCards summary={summary} yearSummary={yearSummary} />
+          <SummaryCards
+            summary={summary}
+            yearSummary={yearSummary}
+            periodName={
+              {
+                all: "Semua",
+                today: "Hari Ini",
+                "7days": "7 Hari",
+                "30days": "30 Hari",
+                thisMonth: "Bulan Ini",
+                thisYear: "Tahun Ini",
+                q1: "Q1",
+                q2: "Q2",
+                q3: "Q3",
+                q4: "Q4",
+              }[filterPreset] ?? "Custom"
+            }
+          />
 
           {/* Quick period switch, so there's no need to scroll back to the top */}
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs font-medium text-slate-500">Periode:</span>
+          <div className="flex items-center gap-1.5 overflow-x-auto [scrollbar-width:none] sm:flex-wrap sm:gap-2">
+            <span className="hidden sm:inline text-xs font-medium text-slate-500">Periode:</span>
             {(
               [
                 { value: "today", label: "Hari Ini" },
@@ -558,17 +576,17 @@ export const LaporanPage = () => {
                 key={option.value}
                 type="button"
                 onClick={() => handlePresetChange(option.value)}
-                className={`rounded-full border px-3 py-1 text-xs sm:text-sm font-medium transition ${
+                className={`shrink-0 rounded-lg border px-2.5 py-1.5 sm:px-3 sm:py-1 text-xs sm:text-sm font-medium transition ${
                   filterPreset === option.value
-                    ? "border-blue-600 bg-blue-600 text-white shadow-sm"
-                    : "border-slate-200 bg-white text-slate-700 hover:border-blue-300 hover:bg-blue-50"
+                    ? tone(true)
+                    : tone(false)
                 }`}
               >
                 {option.label}
               </button>
             ))}
             {filterPreset === "custom" && (
-              <div className="flex items-center gap-1.5">
+              <div className="flex shrink-0 items-center gap-1.5">
                 <input
                   type="date"
                   value={startDate}

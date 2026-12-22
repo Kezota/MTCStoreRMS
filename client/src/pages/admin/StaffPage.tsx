@@ -170,7 +170,7 @@ export const StaffPage = () => {
   }
 
   return (
-    <div className="space-y-3 sm:space-y-4 md:px-8 lg:px-12 xl:px-20">
+    <div className="space-y-2 sm:space-y-4 md:px-8 lg:px-12 xl:px-20">
       <div className="flex items-center justify-between gap-4">
         <div>
           <h1 className="text-lg sm:text-xl font-bold text-gray-900">Staff</h1>
@@ -192,12 +192,12 @@ export const StaffPage = () => {
         <Table>
           <TableHeader>
             <TableRow className="bg-slate-50">
-              <TableHead className="px-6 text-slate-600 w-16">No.</TableHead>
+              <TableHead className="px-2 sm:px-6 text-slate-600 w-16">No.</TableHead>
               <SortableTableHead
                 field="nama"
                 sorts={sorts}
                 onSort={handleHeaderSort}
-                className="text-slate-600 border-l border-slate-200/70 [&>button]:px-6"
+                className="text-slate-600 border-l border-slate-200/70 [&>button]:px-2 sm:[&>button]:px-6"
               >
                 Nama
               </SortableTableHead>
@@ -205,7 +205,7 @@ export const StaffPage = () => {
                 field="username"
                 sorts={sorts}
                 onSort={handleHeaderSort}
-                className="text-slate-600 border-l border-slate-200/70 [&>button]:px-6"
+                className="text-slate-600 border-l border-slate-200/70 [&>button]:px-2 sm:[&>button]:px-6"
               >
                 Username
               </SortableTableHead>
@@ -213,7 +213,7 @@ export const StaffPage = () => {
                 field="role"
                 sorts={sorts}
                 onSort={handleHeaderSort}
-                className="text-slate-600 border-l border-slate-200/70 [&>button]:px-6"
+                className="text-slate-600 border-l border-slate-200/70 [&>button]:px-2 sm:[&>button]:px-6"
               >
                 Role
               </SortableTableHead>
@@ -221,11 +221,11 @@ export const StaffPage = () => {
                 field="createdAt"
                 sorts={sorts}
                 onSort={handleHeaderSort}
-                className="text-slate-600 border-l border-slate-200/70 [&>button]:px-6"
+                className="text-slate-600 border-l border-slate-200/70 [&>button]:px-2 sm:[&>button]:px-6"
               >
                 Dibuat
               </SortableTableHead>
-              <TableHead className="px-6 text-right text-slate-600 border-l border-slate-200/70">
+              <TableHead className="px-2 sm:px-6 text-right text-slate-600 border-l border-slate-200/70">
                 Aksi
               </TableHead>
             </TableRow>
@@ -236,16 +236,16 @@ export const StaffPage = () => {
                 key={user.id}
                 className="odd:bg-white even:bg-slate-50/70 hover:bg-blue-50/40"
               >
-                <TableCell className="px-6 text-slate-500 w-16">
+                <TableCell className="px-2 sm:px-6 text-slate-500 w-16">
                   {index + 1}
                 </TableCell>
-                <TableCell className="px-6 font-medium text-slate-900 border-l border-slate-200/70">
+                <TableCell className="px-2 sm:px-6 font-medium text-slate-900 border-l border-slate-200/70">
                   {user.nama}
                 </TableCell>
-                <TableCell className="px-6 text-slate-600 border-l border-slate-200/70">
+                <TableCell className="px-2 sm:px-6 text-slate-600 border-l border-slate-200/70">
                   {user.username}
                 </TableCell>
-                <TableCell className="px-6 border-l border-slate-200/70">
+                <TableCell className="px-2 sm:px-6 border-l border-slate-200/70">
                   <span
                     className={`px-2.5 py-1 rounded-full text-xs font-medium ${
                       user.role === "ADMIN"
@@ -256,10 +256,10 @@ export const StaffPage = () => {
                     {user.role}
                   </span>
                 </TableCell>
-                <TableCell className="px-6 text-slate-600 border-l border-slate-200/70">
+                <TableCell className="px-2 sm:px-6 text-slate-600 border-l border-slate-200/70">
                   {new Date(user.createdAt).toLocaleDateString("id-ID")}
                 </TableCell>
-                <TableCell className="px-6 border-l border-slate-200/70">
+                <TableCell className="px-2 sm:px-6 border-l border-slate-200/70">
                   <div className="flex items-center justify-end gap-2">
                     <button
                       onClick={() => openEdit(user)}

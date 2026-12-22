@@ -28,8 +28,8 @@ interface ChartsProps {
 const CustomTooltip = ({ active, payload }: any) => {
   if (active && payload && payload.length) {
     return (
-      <div className="bg-white p-3 rounded-lg border border-gray-200 shadow-lg">
-        <p className="text-sm font-semibold text-gray-900">
+      <div className="bg-white p-1.5 sm:p-3 rounded-lg border border-gray-200 shadow-lg">
+        <p className="text-xs sm:text-sm font-semibold text-gray-900">
           {payload[0].payload.date}
         </p>
         {payload.map((entry: any, index: number) => (
@@ -48,16 +48,16 @@ const CustomTooltip = ({ active, payload }: any) => {
 
 export const Charts = ({ dailySeries, startDate, endDate }: ChartsProps) => {
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-2 sm:gap-3 lg:gap-4">
+    <div className="grid grid-cols-2 gap-1.5 sm:gap-3 lg:gap-4">
       {/* Sales & Profit Trend */}
-      <div className="bg-white rounded-xl border border-slate-200 p-3 sm:p-4 lg:p-5 shadow-sm">
-        <h3 className="text-xs sm:text-sm lg:text-base font-semibold text-gray-900 mb-2 sm:mb-3">
-          📈 Tren Penjualan & Profit
+      <div className="bg-white rounded-xl border border-slate-200 min-w-0 p-1.5 sm:p-4 lg:p-5 shadow-sm">
+        <h3 className="text-[11px] sm:text-sm lg:text-base font-semibold text-gray-900 mb-1 sm:mb-3">
+          Penjualan & Profit
         </h3>
-        <p className="text-xs text-gray-500 mb-2 sm:mb-3">
+        <p className="hidden sm:block text-xs text-gray-500 mb-2 sm:mb-3">
           {startDate} — {endDate}
         </p>
-        <div className="h-64 sm:h-80">
+        <div className="h-44 sm:h-80">
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart data={dailySeries}>
               <defs>
@@ -73,6 +73,7 @@ export const Charts = ({ dailySeries, startDate, endDate }: ChartsProps) => {
               <CartesianGrid vertical={false} stroke="#eef2f7" />
               <XAxis
                 dataKey="date"
+                minTickGap={8}
                 tick={{ fontSize: 10 }}
                 stroke="#9ca3af"
                 tickFormatter={(value: string) =>
@@ -80,6 +81,7 @@ export const Charts = ({ dailySeries, startDate, endDate }: ChartsProps) => {
                 }
               />
               <YAxis
+                width={30}
                 tick={{ fontSize: 10 }}
                 stroke="#9ca3af"
                 tickFormatter={(value) =>
@@ -111,26 +113,27 @@ export const Charts = ({ dailySeries, startDate, endDate }: ChartsProps) => {
       </div>
 
       {/* Transaction Count */}
-      <div className="bg-white rounded-xl border border-slate-200 p-3 sm:p-4 lg:p-5 shadow-sm">
-        <h3 className="text-xs sm:text-sm lg:text-base font-semibold text-gray-900 mb-2 sm:mb-3">
-          📊 Jumlah Transaksi Per Hari
+      <div className="bg-white rounded-xl border border-slate-200 min-w-0 p-1.5 sm:p-4 lg:p-5 shadow-sm">
+        <h3 className="text-[11px] sm:text-sm lg:text-base font-semibold text-gray-900 mb-1 sm:mb-3">
+          Transaksi per Hari
         </h3>
-        <p className="text-xs text-gray-500 mb-2 sm:mb-3">
+        <p className="hidden sm:block text-xs text-gray-500 mb-2 sm:mb-3">
           {startDate} — {endDate}
         </p>
-        <div className="h-64 sm:h-80">
+        <div className="h-44 sm:h-80">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={dailySeries}>
               <CartesianGrid vertical={false} stroke="#eef2f7" />
               <XAxis
                 dataKey="date"
+                minTickGap={8}
                 tick={{ fontSize: 10 }}
                 stroke="#9ca3af"
                 tickFormatter={(value: string) =>
                   value.split("-").reverse().slice(0, 2).join("/")
                 }
               />
-              <YAxis tick={{ fontSize: 10 }} stroke="#9ca3af" allowDecimals={false} />
+              <YAxis width={20} tick={{ fontSize: 10 }} stroke="#9ca3af" allowDecimals={false} />
               <Tooltip content={<CustomTooltip />} />
               <Bar
                 dataKey="transaksi"

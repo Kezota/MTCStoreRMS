@@ -87,7 +87,10 @@ export const DashboardLayout = () => {
       </nav>
 
       {/* Main Content */}
-      <main className="w-full mx-auto px-2 pt-2 pb-[calc(0.5rem+var(--bottom-nav))] sm:px-6 sm:pt-3 sm:pb-[calc(0.75rem+var(--bottom-nav))] lg:px-12">
+      <main
+        // Colors the page by section (see index.css)
+        data-page={location.pathname.split("/").pop()}
+        className="w-full mx-auto px-2 pt-2 pb-[calc(0.5rem+var(--bottom-nav))] sm:px-6 sm:pt-3 sm:pb-[calc(0.75rem+var(--bottom-nav))] lg:px-12">
         <Outlet />
       </main>
 

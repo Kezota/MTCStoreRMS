@@ -6,8 +6,16 @@ import {
   type FormEvent,
   type KeyboardEvent,
 } from "react";
-import { Plus, Trash2, Check, ChevronsUpDown, X } from "lucide-react";
-import { brandsList } from "@/lib/constants";
+import { Plus, Trash2, X } from "lucide-react";
+import {
+  MAIN_BRANDS,
+  OTHER,
+  OTHER_BRANDS,
+  tone,
+  brandStyle,
+  brandLabel,
+  isOtherBrand,
+} from "@/lib/tones";
 import {
   useCreateInventoryMutation,
   useCreateBulkInventoryMutation,
@@ -15,7 +23,6 @@ import {
 } from "@/hooks/mutations/useInventoryMutations";
 import {
   useGetInventoryModalsByNamaHP,
-  useGetNamaHPByBrand,
 } from "@/hooks/queries/useInventoryQueries";
 import type { InventoryItem } from "@/lib/types";
 import {
@@ -25,27 +32,15 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
-import {
-  Command,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from "@/components/ui/command";
-import { getBrandColor, cn, normalizeDateInput } from "@/lib/utils";
+import { ColorInput } from "@/components/ColorInput";
+import { DateStepper } from "@/components/DateStepper";
+import { cn, normalizeDateInput, localDate } from "@/lib/utils";
 
 interface InventoryFormModalProps {
   isOpen: boolean;
   onClose: () => void;
   isEditMode: boolean;
   item?: InventoryItem | null;
-  namaHPOptions?: string[];
 }
 
 interface PhoneVariant {
@@ -58,11 +53,18 @@ const FORM_STORAGE_KEY = "inventory_form_draft";
 
 const labelClass = "block text-xs sm:text-sm font-medium text-slate-700 mb-1";
 const fieldBase =
-  "w-full min-h-10 md:min-h-0 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500";
+  "w-full min-h-9 md:min-h-0 py-1.5 border border-slate-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500";
 const inputClass = `${fieldBase} px-3`;
 const moneyInputClass = `${fieldBase} pl-10 pr-3`;
-const triggerClass = `${inputClass} text-left flex items-center justify-between gap-2`;
-const commandItemClass = "py-3 md:py-1.5";
+const formatTanggal = (iso: string) =>
+  new Date(iso).toLocaleDateString("id-ID", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+
+const COLOR_CHOICES = ["Hitam", "Putih", "Biru", "Hijau", "Ungu", "Silver", "Gold", "Pink"];
 
 // On phones the keyboard's "next" key sends Enter, which would submit the
 // form early. On touch devices move focus to the next field instead.
@@ -126,7 +128,6 @@ export const InventoryFormModal = ({
   onClose,
   isEditMode,
   item,
-  namaHPOptions = [],
 }: InventoryFormModalProps) => {
   const [form, setForm] = useState({
     tanggalMasuk: "",
@@ -142,8 +143,8 @@ export const InventoryFormModal = ({
     { id: 1, imei: "", warna: "" },
   ]);
 
-  const [brandOpen, setBrandOpen] = useState(false);
-  const [namaHPOpen, setNamaHPOpen] = useState(false);
+  const [otherBrand, setOtherBrand] = useState(false);
+  const [cashbackShown, setCashbackShown] = useState(false);
   const [lastEditedField, setLastEditedField] = useState<
     "cashback" | "modalFinal" | null
   >(null);
@@ -157,30 +158,27 @@ export const InventoryFormModal = ({
   const { data: modalData } = useGetInventoryModalsByNamaHP(
     shouldFetchModals ? form.namaHP : undefined,
   );
-  const modalOptions = useMemo(() => modalData?.data.modals ?? [], [modalData]);
-
-  // Fetch nama HP options filtered by brand
-  const shouldFetchNamaHP = isOpen && form.brand.trim().length > 0;
-  const { data: namaHPByBrandData } = useGetNamaHPByBrand(
-    shouldFetchNamaHP ? form.brand : undefined,
+  // An older server sends prices without dates
+  const priceHistory: { modal: string; tanggal?: string }[] = useMemo(
+    () =>
+      modalData?.data.history ??
+      (modalData?.data.modals ?? []).map((modal) => ({ modal: String(modal) })),
+    [modalData],
   );
-  const filteredNamaHPOptions = useMemo(() => {
-    if (namaHPByBrandData?.data?.namaHPs) {
-      return namaHPByBrandData.data.namaHPs;
-    }
-    return namaHPOptions;
-  }, [namaHPByBrandData, namaHPOptions]);
 
   // Initialize form when opening create mode - restore from localStorage if available
   useEffect(() => {
     if (isOpen && !isEditMode) {
+      setOtherBrand(false);
+      setCashbackShown(false);
+      setLastEditedField(null);
       const saved = loadFormFromStorage();
       if (saved && saved.form && saved.variants) {
         setForm(saved.form);
         setPhoneVariants(saved.variants);
       } else {
         setForm({
-          tanggalMasuk: new Date().toISOString().slice(0, 10),
+          tanggalMasuk: localDate(),
           brand: "",
           namaHP: "",
           modalAwal: "",
@@ -196,6 +194,8 @@ export const InventoryFormModal = ({
   // Initialize form when editing
   useEffect(() => {
     if (isOpen && isEditMode && item) {
+      setCashbackShown(false);
+      setLastEditedField(null);
       // Clear any draft when editing
       clearFormStorage();
       setForm({
@@ -385,6 +385,31 @@ export const InventoryFormModal = ({
     ],
   );
 
+  const typedBrand = otherBrand || (!!form.brand && isOtherBrand(form.brand));
+  // Colours used before first, then the common ones
+  const colorOptions = useMemo(() => {
+    const seen = new Map<string, string>();
+    for (const color of [...(modalData?.data.warnas ?? []), ...COLOR_CHOICES]) {
+      const key = color.trim().toLowerCase();
+      if (key && !seen.has(key)) seen.set(key, color.trim());
+    }
+    return [...seen.values()];
+  }, [modalData]);
+
+  // Never hide a value that will be saved
+  const showCashback =
+    cashbackShown ||
+    !!form.cashback ||
+    (!!form.modalFinal &&
+      Number(form.modalFinal) !== Number(form.modalAwal));
+  // Without cashback, Modal Final just follows Modal Awal
+  const changeModalAwal = (modalAwal: string) =>
+    setForm((prev) => ({
+      ...prev,
+      modalAwal,
+      modalFinal: showCashback ? prev.modalFinal : "",
+    }));
+
   const isLoading =
     createMutation.isPending ||
     createBulkMutation.isPending ||
@@ -392,14 +417,20 @@ export const InventoryFormModal = ({
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="flex w-[calc(100%-1.5rem)] max-h-[85dvh] sm:max-h-[90vh] flex-col gap-0 overflow-hidden rounded-xl border p-0 max-w-lg sm:max-w-4xl [&>button:last-child]:hidden">
-        <DialogHeader className="flex-row items-center justify-between gap-2 space-y-0 px-4 sm:px-6 py-2 sm:py-3 border-b bg-white text-left flex-shrink-0">
+      <DialogContent
+        // Focus the popup itself, so the close button isn't ringed on open
+        onOpenAutoFocus={(e) => {
+          e.preventDefault();
+          (e.currentTarget as HTMLElement).focus();
+        }}
+        className="flex w-[calc(100%-1.5rem)] max-h-[90dvh] sm:max-h-[90vh] flex-col gap-0 overflow-hidden rounded-xl border p-0 max-w-lg sm:max-w-4xl [&>button:last-child]:hidden">
+        <DialogHeader className="flex-row items-center justify-between gap-2 space-y-0 px-4 sm:px-6 py-2 sm:py-3 bg-blue-700 text-white text-left flex-shrink-0">
           <DialogTitle className="text-base sm:text-lg">
             {isEditMode ? "Edit Inventory" : "Tambah Inventory"}
           </DialogTitle>
           <DialogClose
             aria-label="Tutup"
-            className="-mr-2 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900 active:bg-slate-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+            className="-mr-2 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-white/80 hover:bg-white/15 hover:text-white active:bg-white/25 focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
           >
             <X className="h-5 w-5" />
           </DialogClose>
@@ -409,220 +440,129 @@ export const InventoryFormModal = ({
           onSubmit={handleSubmitForm}
           className="flex flex-col flex-1 min-h-0 overflow-hidden"
         >
-          <div className="px-4 sm:px-6 py-4 overflow-y-auto overscroll-contain flex-1">
-            <div className="space-y-4">
+          <div className="px-3 sm:px-6 py-3 overflow-y-auto overscroll-contain flex-1">
+            <div className="space-y-3">
               {/* Common Fields */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+              <div className="grid grid-cols-2 gap-x-2 gap-y-2.5 sm:gap-4">
                 {/* Tanggal Masuk */}
-                <div>
+                <div className="col-span-2 sm:col-span-1">
                   <label htmlFor="inventory-tanggal-masuk" className={labelClass}>
                     Tanggal Masuk
                   </label>
-                  <input
+                  <DateStepper
                     id="inventory-tanggal-masuk"
-                    type="date"
-                    required
-                    placeholder="Pilih tanggal"
                     value={form.tanggalMasuk}
+                    onChange={(tanggalMasuk) =>
+                      setForm((prev) => ({ ...prev, tanggalMasuk }))
+                    }
+                  />
+                </div>
+
+                {/* Brand */}
+                <div className="col-span-2 sm:col-span-1">
+                  <span className={labelClass}>Brand</span>
+                  <div className="grid grid-cols-5 gap-1">
+                    {[...MAIN_BRANDS, OTHER].map((brand) => {
+                      const active =
+                        brand === OTHER
+                          ? typedBrand
+                          : !otherBrand && form.brand.toUpperCase() === brand;
+                      return (
+                        <button
+                          key={brand}
+                          type="button"
+                          aria-pressed={active}
+                          style={brandStyle(active, brand === OTHER ? form.brand : brand)}
+                          onClick={() => {
+                            setOtherBrand(brand === OTHER);
+                            setForm({
+                              ...form,
+                              brand: brand === OTHER ? "" : brand,
+                            });
+                          }}
+                          className={cn(
+                            "h-9 min-w-0 rounded-lg border px-0.5 text-[11px] sm:text-xs font-semibold",
+                            tone(active),
+                          )}
+                        >
+                          {brandLabel(brand)}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {typedBrand && (
+                    <>
+                      <div className="mt-1.5 flex gap-1 overflow-x-auto [scrollbar-width:none]">
+                        {OTHER_BRANDS.map((brand) => (
+                          <button
+                            key={brand}
+                            type="button"
+                            onClick={() => {
+                              setOtherBrand(true);
+                              setForm({ ...form, brand });
+                            }}
+                            style={brandStyle(form.brand === brand, brand)}
+                            className={cn(
+                              "h-8 shrink-0 rounded-lg border px-2.5 text-xs font-semibold",
+                              tone(form.brand === brand),
+                            )}
+                          >
+                            {brandLabel(brand)}
+                          </button>
+                        ))}
+                      </div>
+                      <input
+                        aria-label="Nama brand lain"
+                        autoComplete="off"
+                        required
+                        placeholder="Atau ketik brand baru"
+                        value={form.brand}
+                        onChange={(e) => {
+                          setOtherBrand(true);
+                          setForm({ ...form, brand: e.target.value });
+                        }}
+                        className={cn(inputClass, "mt-1.5")}
+                      />
+                    </>
+                  )}
+                </div>
+
+                {/* Nama HP */}
+                <div className="col-span-2 sm:col-span-1">
+                  <label htmlFor="inventory-nama-hp" className={labelClass}>
+                    Nama HP
+                  </label>
+                  <input
+                    id="inventory-nama-hp"
+                    autoComplete="off"
+                    enterKeyHint="next"
+                    onKeyDown={focusNextFieldOnEnter}
+                    required
+                    placeholder="contoh: A15 8/256"
+                    value={form.namaHP}
                     onChange={(e) =>
-                      setForm({ ...form, tanggalMasuk: e.target.value })
+                      setForm({ ...form, namaHP: e.target.value })
                     }
                     className={inputClass}
                   />
                 </div>
 
-                {/* Brand */}
-                <div>
-                  <label className={labelClass}>Brand</label>
-                  <Popover open={brandOpen} onOpenChange={setBrandOpen}>
-                    <PopoverTrigger asChild>
-                      <button
-                        type="button"
-                        className={cn(
-                          triggerClass,
-                          !form.brand && "text-slate-500",
-                        )}
-                      >
-                        <span className="truncate">
-                          {form.brand || "Pilih atau ketik brand..."}
-                        </span>
-                        <ChevronsUpDown className="h-4 w-4 shrink-0 opacity-50" />
-                      </button>
-                    </PopoverTrigger>
-                    {brandOpen && (
-                      <PopoverContent
-                        side="bottom"
-                        className="w-[var(--radix-popover-trigger-width)] p-0"
-                        align="start"
-                      >
-                        <Command>
-                          <CommandInput
-                            placeholder="Cari atau ketik brand baru..."
-                            value={form.brand}
-                            onValueChange={(value) =>
-                              setForm({ ...form, brand: value })
-                            }
-                            autoComplete="off"
-                          />
-                          <CommandList>
-                            <CommandEmpty>
-                              <div className="py-2 px-3 text-sm">
-                                Ketik untuk menambah brand baru:{" "}
-                                <span className="font-semibold">
-                                  {form.brand}
-                                </span>
-                              </div>
-                            </CommandEmpty>
-                            <CommandGroup>
-                              {brandsList.map((brand) => (
-                                <CommandItem
-                                  key={brand}
-                                  value={brand}
-                                  onSelect={(value) => {
-                                    setForm({ ...form, brand: value });
-                                    setBrandOpen(false);
-                                  }}
-                                  className={cn(
-                                    "flex items-center justify-between",
-                                    commandItemClass,
-                                  )}
-                                >
-                                  <div className="flex items-center gap-2">
-                                    <span
-                                      className="inline-block px-2 py-0.5 rounded text-xs font-medium text-white"
-                                      style={{
-                                        backgroundColor: getBrandColor(brand),
-                                      }}
-                                    >
-                                      {brand}
-                                    </span>
-                                  </div>
-                                  <Check
-                                    className={cn(
-                                      "h-4 w-4",
-                                      form.brand === brand
-                                        ? "opacity-100"
-                                        : "opacity-0",
-                                    )}
-                                  />
-                                </CommandItem>
-                              ))}
-                            </CommandGroup>
-                          </CommandList>
-                        </Command>
-                      </PopoverContent>
-                    )}
-                  </Popover>
-                </div>
-
-                {/* Nama HP */}
-                <div>
-                  <label className={labelClass}>Nama HP</label>
-                  <Popover open={namaHPOpen} onOpenChange={setNamaHPOpen}>
-                    <PopoverTrigger asChild>
-                      <button
-                        type="button"
-                        className={cn(
-                          triggerClass,
-                          !form.namaHP && "text-slate-500",
-                        )}
-                      >
-                        <span className="truncate">
-                          {form.namaHP || "Pilih atau ketik nama HP..."}
-                        </span>
-                        <ChevronsUpDown className="h-4 w-4 shrink-0 opacity-50" />
-                      </button>
-                    </PopoverTrigger>
-                    {namaHPOpen && (
-                      <PopoverContent
-                        side="bottom"
-                        className="w-[var(--radix-popover-trigger-width)] p-0"
-                        align="start"
-                      >
-                        <Command>
-                          <CommandInput
-                            placeholder="Cari atau ketik nama HP..."
-                            value={form.namaHP}
-                            onValueChange={(value) =>
-                              setForm({ ...form, namaHP: value })
-                            }
-                            autoComplete="off"
-                          />
-                          <CommandList>
-                            <CommandEmpty>
-                              <div className="py-2 px-3 text-sm">
-                                Ketik untuk menambah:{" "}
-                                <span className="font-semibold">
-                                  {form.namaHP}
-                                </span>
-                              </div>
-                            </CommandEmpty>
-                            <CommandGroup>
-                              {filteredNamaHPOptions
-                                .filter(
-                                  (hp) =>
-                                    hp
-                                      .toLowerCase()
-                                      .includes(form.namaHP.toLowerCase()) ||
-                                    form.namaHP === "",
-                                )
-                                .slice(0, 10)
-                                .map((hp) => (
-                                  <CommandItem
-                                    key={hp}
-                                    value={hp}
-                                    onSelect={(value) => {
-                                      setForm({ ...form, namaHP: value });
-                                      setNamaHPOpen(false);
-                                    }}
-                                    className={cn(
-                                      "flex items-center justify-between",
-                                      commandItemClass,
-                                    )}
-                                  >
-                                    <span className="truncate">{hp}</span>
-                                    <Check
-                                      className={cn(
-                                        "h-4 w-4 shrink-0",
-                                        form.namaHP === hp
-                                          ? "opacity-100"
-                                          : "opacity-0",
-                                      )}
-                                    />
-                                  </CommandItem>
-                                ))}
-                            </CommandGroup>
-                          </CommandList>
-                        </Command>
-                      </PopoverContent>
-                    )}
-                  </Popover>
-                </div>
-
                 {/* Modal Awal */}
-                <div className="sm:col-span-1">
-                  <label htmlFor="inventory-modal-awal" className={labelClass}>
-                    Modal Awal
-                  </label>
-                  {modalOptions.length > 0 && (
-                    <select
-                      aria-label="Pilih modal awal dari history"
-                      value=""
-                      onChange={(e) => {
-                        if (e.target.value) {
-                          setForm({ ...form, modalAwal: e.target.value });
-                        }
-                      }}
-                      className={cn(inputClass, "mb-2 md:mb-1.5")}
-                    >
-                      <option value="">-- Pilih dari History --</option>
-                      {modalOptions.map((modal) => (
-                        <option key={modal} value={modal}>
-                          Rp {parseFloat(modal).toLocaleString("id-ID")}
-                        </option>
-                      ))}
-                    </select>
-                  )}
+                <div className="col-span-2 sm:col-span-1">
+                  <div className="flex items-end justify-between gap-2">
+                    <label htmlFor="inventory-modal-awal" className={labelClass}>
+                      Modal Awal
+                    </label>
+                    {!showCashback && (
+                      <button
+                        type="button"
+                        onClick={() => setCashbackShown(true)}
+                        className="mb-1 text-xs font-semibold text-blue-600"
+                      >
+                        + Cashback
+                      </button>
+                    )}
+                  </div>
                   <div className="relative">
                     <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 text-sm pointer-events-none">
                       Rp
@@ -637,21 +577,40 @@ export const InventoryFormModal = ({
                       required
                       value={formatToRupiah(form.modalAwal)}
                       onChange={(e) =>
-                        setForm({
-                          ...form,
-                          modalAwal: parseFromRupiah(e.target.value),
-                        })
+                        changeModalAwal(parseFromRupiah(e.target.value))
                       }
                       placeholder="contoh: 2.500.000"
                       className={moneyInputClass}
                     />
                   </div>
+                  {priceHistory.length > 0 && (
+                    <select
+                      aria-label="Pilih dari history"
+                      value=""
+                      onChange={(e) =>
+                        changeModalAwal(e.target.value)
+                      }
+                      className={cn(inputClass, "mt-1.5 text-slate-600")}
+                    >
+                      <option value="" disabled>
+                        Pilih dari history
+                      </option>
+                      {priceHistory.map(({ modal, tanggal }) => (
+                        <option key={modal} value={String(Number(modal))}>
+                          Rp {Number(modal).toLocaleString("id-ID")}
+                          {tanggal && ` • ${formatTanggal(tanggal)}`}
+                        </option>
+                      ))}
+                    </select>
+                  )}
                 </div>
 
+                {showCashback && (
+                  <>
                 {/* Cashback */}
                 <div className="sm:col-span-1">
                   <label htmlFor="inventory-cashback" className={labelClass}>
-                    Cashback (Opsional)
+                    Cashback
                   </label>
                   <div className="relative">
                     <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 text-sm pointer-events-none">
@@ -681,7 +640,7 @@ export const InventoryFormModal = ({
                 {/* Modal Final */}
                 <div className="sm:col-span-1">
                   <label htmlFor="inventory-modal-final" className={labelClass}>
-                    Modal Final (Opsional)
+                    Modal Final
                   </label>
                   <div className="relative">
                     <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 text-sm pointer-events-none">
@@ -707,10 +666,12 @@ export const InventoryFormModal = ({
                     />
                   </div>
                 </div>
+                  </>
+                )}
 
                 {/* Status - only on edit */}
                 {isEditMode && (
-                  <div className="sm:col-span-1">
+                  <div className="col-span-2 sm:col-span-1">
                     <label htmlFor="inventory-status" className={labelClass}>
                       Status
                     </label>
@@ -737,8 +698,8 @@ export const InventoryFormModal = ({
               </div>
 
               {/* Phone Variants Section */}
-              <div className="border-t pt-4">
-                <div className="flex flex-row items-center justify-between gap-2 sm:gap-3 mb-3">
+              <div className="border-t pt-3">
+                <div className="flex flex-row items-center justify-between gap-2 sm:gap-3 mb-2">
                   <span className="block text-sm font-semibold text-slate-900">
                     {isEditMode ? "IMEI & Warna" : "Daftar HP (IMEI & Warna)"}
                   </span>
@@ -746,7 +707,7 @@ export const InventoryFormModal = ({
                     <button
                       type="button"
                       onClick={handleAddVariant}
-                      className="flex min-h-10 md:min-h-0 items-center gap-1.5 md:gap-1 px-4 md:px-3 py-2 md:py-1.5 bg-blue-600 text-white text-sm md:text-xs font-medium rounded-lg md:rounded hover:bg-blue-700 active:bg-blue-800 whitespace-nowrap"
+                      className="flex min-h-9 md:min-h-0 items-center gap-1 px-3 py-1.5 md:py-1.5 bg-blue-600 text-white text-sm md:text-xs font-medium rounded-lg md:rounded hover:bg-blue-700 active:bg-blue-800 whitespace-nowrap"
                     >
                       <Plus className="w-4 h-4 md:w-3.5 md:h-3.5" />
                       Tambah HP
@@ -754,13 +715,13 @@ export const InventoryFormModal = ({
                   )}
                 </div>
 
-                <div className="space-y-3 border rounded-lg p-2 sm:p-3 bg-slate-50/50 sm:max-h-[40vh] sm:overflow-y-auto sm:pr-2">
+                <div className="space-y-2 border rounded-lg p-1.5 sm:p-3 bg-slate-50/50 sm:max-h-[40vh] sm:overflow-y-auto sm:pr-2">
                   {phoneVariants.map((variant, index) => (
                     <div
                       key={variant.id}
-                      className="flex flex-row items-start gap-2 sm:gap-3 p-3 bg-white rounded-lg border border-slate-200"
+                      className="flex flex-row items-start gap-2 sm:gap-3 p-2 bg-white rounded-lg border border-slate-200"
                     >
-                      <div className="flex-1 min-w-0 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div className="flex-1 min-w-0 grid grid-cols-1 sm:grid-cols-2 gap-2">
                         {/* IMEI */}
                         <div>
                           <label
@@ -798,10 +759,13 @@ export const InventoryFormModal = ({
                           >
                             Warna
                           </label>
-                          <input
+                          <ColorInput
                             id={`inventory-warna-${variant.id}`}
-                            type="text"
-                            autoComplete="off"
+                            value={variant.warna}
+                            options={colorOptions}
+                            onChange={(warna) =>
+                              handleVariantChange(variant.id, "warna", warna)
+                            }
                             enterKeyHint={
                               index < phoneVariants.length - 1
                                 ? "next"
@@ -811,16 +775,6 @@ export const InventoryFormModal = ({
                               index < phoneVariants.length - 1
                                 ? focusNextFieldOnEnter
                                 : undefined
-                            }
-                            required
-                            placeholder="contoh: Hitam"
-                            value={variant.warna}
-                            onChange={(e) =>
-                              handleVariantChange(
-                                variant.id,
-                                "warna",
-                                e.target.value,
-                              )
                             }
                             className={inputClass}
                           />
@@ -847,7 +801,7 @@ export const InventoryFormModal = ({
           </div>
 
           {/* Footer - stays visible at the bottom */}
-          <div className="grid grid-cols-2 gap-3 px-4 py-3 border-t bg-slate-50 flex-shrink-0 sm:flex sm:justify-end sm:px-6">
+          <div className="grid grid-cols-[1fr_2fr] gap-2 px-3 py-2 border-t bg-white flex-shrink-0 sm:flex sm:justify-end sm:px-6">
             <button
               type="button"
               onClick={onClose}
@@ -860,7 +814,9 @@ export const InventoryFormModal = ({
               disabled={isLoading}
               className="min-h-10 sm:min-h-0 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 active:bg-blue-800 text-sm font-semibold shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              {isLoading ? "Menyimpan..." : "Simpan"}
+              {isLoading ? "Menyimpan..." : !isEditMode && phoneVariants.length > 1
+                  ? `Simpan ${phoneVariants.length} HP`
+                  : "Simpan"}
             </button>
           </div>
         </form>

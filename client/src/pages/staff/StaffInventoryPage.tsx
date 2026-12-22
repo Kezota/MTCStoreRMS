@@ -33,7 +33,6 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 import { brandsList } from "@/lib/constants";
-import { QuickChips } from "@/components/QuickChips";
 import { formatMetodeBayar, getBrandColor, getMetodeBayarColor, normalizeDateInput } from "@/lib/utils";
 import type { InventoryItem } from "@/lib/types";
 
@@ -228,49 +227,8 @@ export const StaffInventoryPage = () => {
         </div>
       </div>
 
-      <div className="md:hidden mt-1.5 shrink-0">
-        <QuickChips
-          chips={[
-            ...(
-              [
-                { value: "READY", label: "Ready", color: "#15803d" },
-                { value: "TERJUAL", label: "Terjual", color: "#b91c1c" },
-              ] as const
-            ).map((st) => ({
-              key: st.value,
-              label: st.label,
-              color: st.color,
-              active: filters.status === st.value,
-              onClick: () => {
-                setFilters((prev) => ({
-                  ...prev,
-                  status: prev.status === st.value ? "" : st.value,
-                }));
-                setPage(1);
-              },
-            })),
-            ...brandsList.map((brand) => ({
-              key: brand,
-              label: brand,
-              color: getBrandColor(brand),
-              darkText: ["realme", "infinix"].includes(brand.toLowerCase()),
-              active: filters.brands.includes(brand),
-              onClick: () => {
-                setFilters((prev) => ({
-                  ...prev,
-                  brands: prev.brands.includes(brand)
-                    ? prev.brands.filter((b) => b !== brand)
-                    : [...prev.brands, brand],
-                }));
-                setPage(1);
-              },
-            })),
-          ]}
-        />
-      </div>
-
       {/* Filter & Sort Panel */}
-      <div className="bg-white rounded-xl border border-slate-200 shadow-sm max-md:mt-1.5 p-1.5 sm:p-2.5 space-y-2 md:flex md:items-center md:gap-2 md:space-y-0">
+      <div className="list-filters bg-white rounded-xl border border-slate-200 shadow-sm max-md:mt-1.5 p-1.5 sm:p-2.5 space-y-2 md:flex md:items-center md:gap-2 md:space-y-0">
         {/* Basic Filters - Compact on mobile */}
         <div
           className={`md:flex-1 grid grid-cols-2 sm:grid-cols-4 gap-2 ${filtersOpen ? "" : "max-sm:[&>*:not(:first-child)]:hidden"}`}
@@ -645,30 +603,6 @@ export const StaffInventoryPage = () => {
                       </div>
                       <div>
                         <p className="text-[11px] sm:text-xs text-slate-600 mb-0.5 sm:mb-1">
-                          Harga Jual
-                        </p>
-                        <p className="text-xs sm:text-sm font-semibold text-slate-900">
-                          Rp{" "}
-                          {Number(
-                            viewingItem.penjualan[0].hargaJual,
-                          ).toLocaleString("id-ID")}
-                        </p>
-                      </div>
-                      <div>
-                        <p className="text-[11px] sm:text-xs text-slate-600 mb-0.5 sm:mb-1">
-                          Diskon
-                        </p>
-                        <p className="text-xs sm:text-sm font-medium text-slate-900">
-                          {viewingItem.penjualan[0].diskon &&
-                          Number(viewingItem.penjualan[0].diskon) > 0
-                            ? `Rp ${Number(
-                                viewingItem.penjualan[0].diskon,
-                              ).toLocaleString("id-ID")}`
-                            : "-"}
-                        </p>
-                      </div>
-                      <div>
-                        <p className="text-[11px] sm:text-xs text-slate-600 mb-0.5 sm:mb-1">
                           Metode Bayar
                         </p>
                         <span
@@ -678,23 +612,6 @@ export const StaffInventoryPage = () => {
                         >
                           {formatMetodeBayar(viewingItem.penjualan[0].metodeBayar)}
                         </span>
-                      </div>
-                      <div className="col-span-1 sm:col-span-2">
-                        <p className="text-[11px] sm:text-xs text-slate-600 mb-0.5 sm:mb-1">
-                          Profit
-                        </p>
-                        <p
-                          className={`text-xs sm:text-sm font-semibold ${
-                            Number(viewingItem.penjualan[0].profit) < 0
-                              ? "text-red-600"
-                              : "text-green-600"
-                          }`}
-                        >
-                          Rp{" "}
-                          {Number(
-                            viewingItem.penjualan[0].profit,
-                          ).toLocaleString("id-ID")}
-                        </p>
                       </div>
                     </div>
                   </div>

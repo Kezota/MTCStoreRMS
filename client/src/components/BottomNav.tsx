@@ -17,16 +17,16 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 
-// Keyed by the last part of the path, so admin and staff share icons and colors
+// Keyed by the last part of the path, so admin and staff share icons
 const META: Record<string, { icon: LucideIcon; label: string; on: string }> = {
-  inventory: { icon: Package, label: "Stok", on: "text-blue-600" },
-  penjualan: { icon: ReceiptText, label: "Penjualan", on: "text-emerald-700" },
-  customers: { icon: Users, label: "Customer", on: "text-violet-600" },
-  laporan: { icon: BarChart3, label: "Laporan", on: "text-amber-700" },
-  "stock-opname": { icon: ClipboardCheck, label: "Opname", on: "text-teal-700" },
-  staff: { icon: UserCog, label: "Staff", on: "text-slate-900" },
+  inventory: { icon: Package, label: "Stok", on: "text-blue-700 bg-blue-100" },
+  penjualan: { icon: ReceiptText, label: "Penjualan", on: "text-emerald-700 bg-emerald-100" },
+  customers: { icon: Users, label: "Customer", on: "text-violet-700 bg-violet-100" },
+  laporan: { icon: BarChart3, label: "Laporan", on: "text-amber-700 bg-amber-100" },
+  "stock-opname": { icon: ClipboardCheck, label: "Opname", on: "text-teal-700 bg-teal-100" },
+  staff: { icon: UserCog, label: "Staff", on: "text-slate-800 bg-slate-200" },
 };
-const MAIN = ["inventory", "penjualan", "customers"];
+const MAIN = ["inventory", "penjualan", "laporan"];
 
 const keyOf = (path: string) => path.split("/").pop() ?? "";
 
@@ -87,7 +87,7 @@ export const BottomNav = ({
           <PopoverTrigger asChild>
             <button
               type="button"
-              className={`${itemClass} font-medium ${rest.some((l) => l.path === pathname) ? "text-slate-900" : "text-gray-500"}`}
+              className={`${itemClass} font-medium ${rest.some((l) => l.path === pathname) ? "text-blue-600" : "text-gray-500"}`}
             >
               <Menu className="h-5 w-5" />
               <span>Lainnya</span>

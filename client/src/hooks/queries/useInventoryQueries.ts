@@ -42,6 +42,8 @@ export interface InventoryModalsResponse {
   data: {
     namaHP: string;
     modals: string[];
+    history?: { modal: string; tanggal: string }[];
+    warnas?: string[];
   };
 }
 

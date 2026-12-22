@@ -31,14 +31,14 @@ export const FilterSection = ({
     <div className="space-y-3 sm:space-y-4">
       <div>
         <h1 className="text-lg sm:text-xl font-bold text-gray-900">Laporan</h1>
-        <p className="text-xs sm:text-sm text-gray-600 mt-1">
+        <p className="hidden sm:block text-sm text-gray-600 mt-1">
           Ringkasan penjualan, profit, dan tren per tanggal
         </p>
       </div>
 
-      <div className="bg-white rounded-xl border border-slate-200 p-3 sm:p-4 lg:p-5 shadow-sm">
-        <div className="grid grid-cols-2 lg:grid-cols-5 gap-2 sm:gap-3 lg:gap-4">
-          <div>
+      <div className="bg-white rounded-xl border border-slate-200 p-2 sm:p-4 lg:p-5 shadow-sm">
+        <div className="grid grid-cols-6 lg:grid-cols-5 gap-x-2 gap-y-1.5 sm:gap-3 lg:gap-4">
+          <div className="col-span-3 min-w-0 lg:col-span-1">
             <label className="block text-xs font-medium text-slate-500 mb-1">
               Dari
             </label>
@@ -46,10 +46,10 @@ export const FilterSection = ({
               type="date"
                             value={startDate}
               onChange={(e) => onStartDateChange(e.target.value)}
-              className="w-full px-2.5 py-1.5 border border-slate-200 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full px-2 sm:px-2.5 py-1.5 border border-slate-200 rounded-lg text-xs sm:text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
           </div>
-          <div>
+          <div className="col-span-3 min-w-0 lg:col-span-1">
             <label className="block text-xs font-medium text-slate-500 mb-1">
               Sampai
             </label>
@@ -57,17 +57,17 @@ export const FilterSection = ({
               type="date"
                             value={endDate}
               onChange={(e) => onEndDateChange(e.target.value)}
-              className="w-full px-2.5 py-1.5 border border-slate-200 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full px-2 sm:px-2.5 py-1.5 border border-slate-200 rounded-lg text-xs sm:text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
           </div>
-          <div>
+          <div className="col-span-2 min-w-0 lg:col-span-1">
             <label className="block text-xs font-medium text-slate-500 mb-1">
               Brand
             </label>
             <select
               value={filterBrand}
               onChange={(e) => onFilterBrandChange(e.target.value)}
-              className="w-full px-2.5 py-1.5 border border-slate-200 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full px-2 sm:px-2.5 py-1.5 border border-slate-200 rounded-lg text-xs sm:text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
             >
               <option value="all">Semua Brand</option>
               {brandOptions.map((brand) => (
@@ -77,14 +77,14 @@ export const FilterSection = ({
               ))}
             </select>
           </div>
-          <div>
+          <div className="col-span-2 min-w-0 lg:col-span-1">
             <label className="block text-xs font-medium text-slate-500 mb-1">
-              Metode Bayar
+              Bayar
             </label>
             <select
               value={filterMetode}
               onChange={(e) => onFilterMetodeChange(e.target.value)}
-              className="w-full px-2.5 py-1.5 border border-slate-200 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full px-2 sm:px-2.5 py-1.5 border border-slate-200 rounded-lg text-xs sm:text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
             >
               <option value="all">Semua Metode</option>
               {metodeOptions.map((metode) => (
@@ -94,14 +94,14 @@ export const FilterSection = ({
               ))}
             </select>
           </div>
-          <div>
+          <div className="col-span-2 min-w-0 lg:col-span-1">
             <label className="block text-xs font-medium text-slate-500 mb-1">
-              Periode Preset
+              Periode
             </label>
             <select
               value={filterPreset}
               onChange={(e) => onFilterPresetChange(e.target.value)}
-              className="w-full px-2.5 py-1.5 border border-slate-200 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full px-2 sm:px-2.5 py-1.5 border border-slate-200 rounded-lg text-xs sm:text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
             >
               <option value="all">Semua</option>
               <option value="custom">Custom</option>

@@ -146,3 +146,106 @@ textarea::placeholder {
     font-size: 16px;
   }
 }
+
+/* Search and filters on phones: no outer card, one search row, and the
+   filters open into a labelled panel underneath */
+@media (max-width: 639px) {
+  .list-filters.list-filters {
+    margin: 0.5rem 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  /* search box with a magnifier instead of the dropdown arrows */
+  .list-filters > div:first-of-type > div:first-child [aria-haspopup="dialog"] {
+    min-height: 2.5rem;
+    border-radius: 0.75rem;
+    border-color: #cbd5e1;
+    padding-left: 2.25rem;
+    background: #fff
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E")
+      no-repeat 0.75rem center;
+  }
+  .list-filters > div:first-of-type > div:first-child [aria-haspopup="dialog"] > svg {
+    display: none;
+  }
+  /* filter button */
+  .list-filters button[aria-expanded].sm\:hidden {
+    min-height: 2.5rem;
+    border-radius: 0.75rem;
+    padding-inline: 0.75rem;
+  }
+  /* each filter gets a small caption */
+  .list-filters > div:first-of-type > div:not(:first-child)::before {
+    display: block;
+    margin-bottom: 0.125rem;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    color: #64748b;
+  }
+  .list-filters > div:first-of-type > div:not(:first-child):has(> select)::before {
+    content: "Bayar";
+  }
+  .list-filters > div:first-of-type > div:not(:first-child):has(option[value="READY"])::before {
+    content: "Status";
+  }
+  .list-filters > div:first-of-type > div:not(:first-child):has(> input[type="date"])::before {
+    content: "Tanggal";
+  }
+  .list-filters > div:first-of-type > div:not(:first-child):has(> button)::before {
+    content: "Brand";
+  }
+  .list-filters select,
+  .list-filters input[type="date"],
+  .list-filters > div:first-of-type > div:not(:first-child) > button {
+    min-height: 2.25rem;
+    border-color: #cbd5e1;
+  }
+  /* sort row: flat, no box inside a box */
+  .list-filters .bg-slate-50 {
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+}
+
+/* One color per section, so it's clear at a glance where you are */
+[data-page="inventory"] { --page: #1d4ed8; --page-tint: #dbeafe; }
+[data-page="penjualan"] { --page: #047857; --page-tint: #d1fae5; }
+[data-page="customers"] { --page: #6d28d9; --page-tint: #ede9fe; }
+[data-page="laporan"] { --page: #b45309; --page-tint: #fef3c7; }
+[data-page="stock-opname"] { --page: #0f766e; --page-tint: #ccfbf1; }
+[data-page="staff"] { --page: #334155; --page-tint: #e2e8f0; }
+
+@media (max-width: 767px) {
+  main[data-page] thead th {
+    background-color: var(--page-tint);
+    /* A shadow, not a border: a border leaves a gap when the header sticks */
+    box-shadow: inset 0 3px 0 var(--page), inset 0 -1px 0 #e2e8f0;
+  }
+  /* the page's main "add" button */
+  main[data-page] div:has(> div > h1) > button {
+    background-color: var(--page);
+    white-space: nowrap;
+  }
+}
+
+/* Native select arrows sit on the border; draw our own with some room */
+select:not([multiple]) {
+  appearance: none;
+  -webkit-appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.75rem center;
+  background-size: 0.875rem;
+  padding-right: 2.25rem;
+}
+
+@media (max-width: 767px) {
+  select:not([multiple]) {
+    background-position: right 0.4rem center;
+    background-size: 0.75rem;
+    padding-right: 1.25rem;
+  }
+}

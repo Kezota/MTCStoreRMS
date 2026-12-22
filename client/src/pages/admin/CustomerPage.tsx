@@ -439,12 +439,12 @@ export const CustomerPage = () => {
       </div>
 
       {/* Filter & Sort Panel */}
-      <div className="bg-white rounded-xl border border-slate-200 shadow-sm my-2 sm:my-3 p-2 sm:p-2.5 space-y-2 md:flex md:items-center md:gap-2 md:space-y-0">
+      <div className="list-filters bg-white rounded-xl border border-slate-200 shadow-sm my-2 sm:my-3 p-2 sm:p-2.5 space-y-2 md:flex md:items-center md:gap-2 md:space-y-0">
         {/* Basic Filters */}
         <div
-          className={`md:flex-1 grid grid-cols-1 sm:grid-cols-4 gap-2 ${filtersOpen ? "" : "max-sm:[&>*:not(:first-child)]:hidden"}`}
+          className={`md:flex-1 grid grid-cols-2 sm:grid-cols-4 gap-2 ${filtersOpen ? "" : "max-sm:[&>*:not(:first-child)]:hidden"}`}
         >
-          <div className="flex gap-2">
+          <div className="col-span-2 flex gap-2 sm:col-span-1">
           <input
             type="text"
             placeholder="Cari nama customer..."
@@ -477,7 +477,7 @@ export const CustomerPage = () => {
           <input
             type="text"
             inputMode="tel"
-            placeholder="Cari nomor HP..."
+            placeholder="Nomor HP..."
             value={filters.searchNomorHP}
             onChange={(e) =>
               setFilters((prev) => ({ ...prev, searchNomorHP: e.target.value }))
@@ -490,7 +490,7 @@ export const CustomerPage = () => {
             <PopoverTrigger asChild>
               <button
                 type="button"
-                className={`w-full min-h-9 md:min-h-0 px-2.5 py-1.5 border border-slate-200 rounded-lg text-sm text-left focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white flex items-center justify-between ${
+                className={`max-sm:order-last max-sm:col-span-2 w-full min-h-9 md:min-h-0 px-2.5 py-1.5 border border-slate-200 rounded-lg text-sm text-left focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white flex items-center justify-between ${
                   filters.searchHP ? "text-slate-900" : "text-slate-500"
                 }`}
               >
@@ -553,7 +553,7 @@ export const CustomerPage = () => {
                 className="w-full min-h-9 md:min-h-0 px-2.5 py-1.5 border border-slate-200 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 text-left flex items-center justify-between"
               >
                 <span className="truncate">
-                  {filters.brand || "Filter Brand..."}
+                  {filters.brand || "Semua Brand"}
                 </span>
                 <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
               </button>

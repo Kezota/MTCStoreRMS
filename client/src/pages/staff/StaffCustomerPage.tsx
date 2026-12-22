@@ -64,7 +64,6 @@ const SORT_FIELD_OPTIONS: SortOption[] = [
   { value: "customerNomorHP", label: "Nomor HP" },
   { value: "brand", label: "Brand" },
   { value: "namaHP", label: "Nama HP" },
-  { value: "hargaJual", label: "Harga Jual" },
   { value: "createdAt", label: "Created At" },
 ];
 
@@ -206,15 +205,6 @@ export const StaffCustomerPage = () => {
 
   const purchases = useMemo(() => data?.data || [], [data]);
 
-  const formatRupiah = (value: string | number) => {
-    const num = typeof value === "string" ? parseFloat(value) : value;
-    return new Intl.NumberFormat("id-ID", {
-      style: "currency",
-      currency: "IDR",
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0,
-    }).format(num);
-  };
 
   const activeFilterCount = [filters.searchNomorHP, filters.searchHP, filters.brand].filter(Boolean).length;
 
@@ -342,27 +332,6 @@ export const StaffCustomerPage = () => {
                             : "-"}
                         </p>
                       </div>
-                      <div>
-                        <p className="text-[11px] sm:text-xs text-slate-600 mb-0.5 sm:mb-1">
-                          Harga Jual
-                        </p>
-                        <p className="text-xs sm:text-sm font-semibold text-slate-900">
-                          {viewingItem.hargaJual
-                            ? formatRupiah(viewingItem.hargaJual)
-                            : "-"}
-                        </p>
-                      </div>
-                      {viewingItem.diskon &&
-                        parseFloat(viewingItem.diskon) > 0 && (
-                          <div>
-                            <p className="text-[11px] sm:text-xs text-slate-600 mb-0.5 sm:mb-1">
-                              Diskon
-                            </p>
-                            <p className="text-xs sm:text-sm font-medium text-slate-900">
-                              {formatRupiah(viewingItem.diskon)}
-                            </p>
-                          </div>
-                        )}
                       {viewingItem.metodeBayar && (
                         <div>
                           <p className="text-[11px] sm:text-xs text-slate-600 mb-0.5 sm:mb-1">
@@ -439,12 +408,12 @@ export const StaffCustomerPage = () => {
       </div>
 
       {/* Filter & Sort Panel */}
-      <div className="bg-white rounded-xl border border-slate-200 shadow-sm my-2 sm:my-3 p-2 sm:p-2.5 space-y-2 md:flex md:items-center md:gap-2 md:space-y-0">
+      <div className="list-filters bg-white rounded-xl border border-slate-200 shadow-sm my-2 sm:my-3 p-2 sm:p-2.5 space-y-2 md:flex md:items-center md:gap-2 md:space-y-0">
         {/* Basic Filters */}
         <div
-          className={`md:flex-1 grid grid-cols-1 sm:grid-cols-4 gap-2 ${filtersOpen ? "" : "max-sm:[&>*:not(:first-child)]:hidden"}`}
+          className={`md:flex-1 grid grid-cols-2 sm:grid-cols-4 gap-2 ${filtersOpen ? "" : "max-sm:[&>*:not(:first-child)]:hidden"}`}
         >
-          <div className="flex gap-2">
+          <div className="col-span-2 flex gap-2 sm:col-span-1">
           <input
             type="text"
             placeholder="Cari nama customer..."
@@ -477,7 +446,7 @@ export const StaffCustomerPage = () => {
           <input
             type="text"
             inputMode="tel"
-            placeholder="Cari nomor HP..."
+            placeholder="Nomor HP..."
             value={filters.searchNomorHP}
             onChange={(e) =>
               setFilters((prev) => ({ ...prev, searchNomorHP: e.target.value }))
@@ -490,7 +459,7 @@ export const StaffCustomerPage = () => {
             <PopoverTrigger asChild>
               <button
                 type="button"
-                className={`w-full min-h-9 md:min-h-0 px-2.5 py-1.5 border border-slate-200 rounded-lg text-sm text-left focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white flex items-center justify-between ${
+                className={`max-sm:order-last max-sm:col-span-2 w-full min-h-9 md:min-h-0 px-2.5 py-1.5 border border-slate-200 rounded-lg text-sm text-left focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white flex items-center justify-between ${
                   filters.searchHP ? "text-slate-900" : "text-slate-500"
                 }`}
               >
@@ -553,7 +522,7 @@ export const StaffCustomerPage = () => {
                 className="w-full min-h-9 md:min-h-0 px-2.5 py-1.5 border border-slate-200 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 text-left flex items-center justify-between"
               >
                 <span className="truncate">
-                  {filters.brand || "Filter Brand..."}
+                  {filters.brand || "Semua Brand"}
                 </span>
                 <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
               </button>
@@ -740,15 +709,6 @@ export const StaffCustomerPage = () => {
                   >
                     Tanggal Beli
                   </SortableTableHead>
-                  <SortableTableHead
-                    field="hargaJual"
-                    sorts={sorts}
-                    onSort={handleHeaderSort}
-                    loading={isRefreshing}
-                    className="text-sm text-slate-600 border-l border-slate-200/70"
-                  >
-                    Harga Jual
-                  </SortableTableHead>
                   <TableHead className="px-2 py-2 text-sm text-slate-600 border-l border-slate-200/70">
                     Bayar
                   </TableHead>
@@ -809,11 +769,6 @@ export const StaffCustomerPage = () => {
                             month: "short",
                             day: "numeric",
                           })
-                        : "-"}
-                    </TableCell>
-                    <TableCell className="px-2 py-2 text-sm text-slate-900 border-l border-slate-200/70">
-                      {item.hargaJual
-                        ? `Rp ${parseFloat(item.hargaJual).toLocaleString("id-ID")}`
                         : "-"}
                     </TableCell>
                     <TableCell className="px-2 py-2 text-sm border-l border-slate-200/70">

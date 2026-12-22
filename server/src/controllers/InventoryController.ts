@@ -248,11 +248,33 @@ export const getInventoryModalsByNamaHP = async (
       },
       select: {
         modalAwal: true,
+        tanggalMasuk: true,
       },
       orderBy: {
         modalAwal: "asc",
       },
     });
+
+    // Latest date each price was used for this model
+    const latest = new Map<string, Date>();
+    for (const item of items) {
+      const modal = String(item.modalAwal);
+      const seen = latest.get(modal);
+      if (!seen || item.tanggalMasuk > seen) latest.set(modal, item.tanggalMasuk);
+    }
+    const history = Array.from(latest, ([modal, tanggal]) => ({
+      modal,
+      tanggal,
+    })).sort((a, b) => b.tanggal.getTime() - a.tanggal.getTime());
+
+    // Every colour typed before, for any model
+    const colours = await prisma.inventoryHP.findMany({
+      where: { warna: { not: null } },
+      select: { warna: true },
+      distinct: ["warna"],
+      orderBy: { warna: "asc" },
+    });
+    const warnas = colours.map((c) => c.warna).filter(Boolean);
 
     const modals = Array.from(
       new Set(items.map((item) => String(item.modalAwal))),
@@ -264,6 +286,8 @@ export const getInventoryModalsByNamaHP = async (
       data: {
         namaHP,
         modals,
+        history,
+        warnas,
       },
     });
   } catch (error) {

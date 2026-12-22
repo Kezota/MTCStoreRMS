@@ -38,7 +38,6 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 import { brandsList } from "@/lib/constants";
-import { QuickChips } from "@/components/QuickChips";
 import { formatMetodeBayar, getBrandColor, getMetodeBayarColor, normalizeDateInput } from "@/lib/utils";
 import type { InventoryItem } from "@/lib/types";
 
@@ -242,12 +241,6 @@ export const InventoryPage = () => {
     [inventory, filters.search],
   );
 
-  const namaHPOptions = useMemo(
-    () =>
-      Array.from(new Set(inventory.map((item) => item.namaHP))).filter(Boolean),
-    [inventory],
-  );
-
   const activeFilterCount = [filters.status, filters.brands.length > 0, filters.tanggal].filter(Boolean).length;
 
   return (
@@ -271,49 +264,8 @@ export const InventoryPage = () => {
         </button>
       </div>
 
-      <div className="md:hidden mt-1.5 shrink-0">
-        <QuickChips
-          chips={[
-            ...(
-              [
-                { value: "READY", label: "Ready", color: "#15803d" },
-                { value: "TERJUAL", label: "Terjual", color: "#b91c1c" },
-              ] as const
-            ).map((st) => ({
-              key: st.value,
-              label: st.label,
-              color: st.color,
-              active: filters.status === st.value,
-              onClick: () => {
-                setFilters((prev) => ({
-                  ...prev,
-                  status: prev.status === st.value ? "" : st.value,
-                }));
-                setPage(1);
-              },
-            })),
-            ...brandsList.map((brand) => ({
-              key: brand,
-              label: brand,
-              color: getBrandColor(brand),
-              darkText: ["realme", "infinix"].includes(brand.toLowerCase()),
-              active: filters.brands.includes(brand),
-              onClick: () => {
-                setFilters((prev) => ({
-                  ...prev,
-                  brands: prev.brands.includes(brand)
-                    ? prev.brands.filter((b) => b !== brand)
-                    : [...prev.brands, brand],
-                }));
-                setPage(1);
-              },
-            })),
-          ]}
-        />
-      </div>
-
       {/* Filter & Sort Panel */}
-      <div className="bg-white rounded-xl border border-slate-200 shadow-sm max-md:mt-1.5 p-1.5 sm:p-2.5 space-y-2 md:flex md:items-center md:gap-2 md:space-y-0">
+      <div className="list-filters bg-white rounded-xl border border-slate-200 shadow-sm max-md:mt-1.5 p-1.5 sm:p-2.5 space-y-2 md:flex md:items-center md:gap-2 md:space-y-0">
         {/* Basic Filters - Compact on mobile */}
         <div
           className={`md:flex-1 grid grid-cols-2 sm:grid-cols-4 gap-2 ${filtersOpen ? "" : "max-sm:[&>*:not(:first-child)]:hidden"}`}
@@ -565,24 +517,6 @@ export const InventoryPage = () => {
         </div>
       </div>
 
-      {isFormOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="w-full max-w-3xl rounded-lg bg-white shadow-lg">
-            <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
-              <h2 className="text-base font-semibold text-slate-900">
-                {isEditMode ? "Edit Inventory" : "Tambah Inventory"}
-              </h2>
-              <button
-                type="button"
-                onClick={() => setIsFormOpen(false)}
-                className="rounded p-1 text-slate-500 hover:bg-slate-100"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* View Modal */}
       {viewingItem && (
@@ -809,7 +743,6 @@ export const InventoryPage = () => {
         onClose={() => setIsFormOpen(false)}
         isEditMode={isEditMode}
         item={editingItem}
-        namaHPOptions={namaHPOptions}
       />
 
       {/* Loading & Error States */}

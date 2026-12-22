@@ -38,7 +38,6 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
-import { QuickChips } from "@/components/QuickChips";
 import { brandsList } from "@/lib/constants";
 import {
   getBrandColor,
@@ -62,7 +61,6 @@ const DESC_FIRST_FIELDS = ["tanggal", "hargaJual", "modalFinal", "diskon", "prof
 
 const SORT_FIELD_OPTIONS = [
   { value: "tanggal", label: "Tanggal" },
-  { value: "hargaJual", label: "Harga Jual" },
   { value: "metodeBayar", label: "Metode Bayar" },
   { value: "brand", label: "Brand" },
   { value: "createdAt", label: "Created At" },
@@ -130,10 +128,6 @@ export const StaffPenjualanPage = () => {
 
   const today = localDate();
   const { data: todayData } = useGetPenjualan({ page: 1, limit: 500, tanggal: today });
-  const todayTotal = (todayData?.data || []).reduce(
-    (sum, sale) => sum + Number(sale.hargaJual),
-    0,
-  );
 
   // The big "Jual" button in the bottom bar links here with ?jual=1
   const [searchParams, setSearchParams] = useSearchParams();
@@ -202,15 +196,6 @@ export const StaffPenjualanPage = () => {
     setIsFormOpen(true);
   };
 
-  const formatRupiah = (value: string | number) => {
-    const num = typeof value === "string" ? parseFloat(value) : value;
-    return new Intl.NumberFormat("id-ID", {
-      style: "currency",
-      currency: "IDR",
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0,
-    }).format(num);
-  };
 
   const penjualan = useMemo(() => data?.data || [], [data]);
 
@@ -382,14 +367,6 @@ export const StaffPenjualanPage = () => {
                   </div>
                   <div>
                     <p className="text-[11px] sm:text-xs text-slate-600 mb-0.5 sm:mb-1">
-                      Harga Jual
-                    </p>
-                    <p className="text-xs sm:text-sm font-semibold text-slate-900">
-                      {formatRupiah(viewingItem.hargaJual)}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-[11px] sm:text-xs text-slate-600 mb-0.5 sm:mb-1">
                       Metode Bayar
                     </p>
                     <span
@@ -499,63 +476,16 @@ export const StaffPenjualanPage = () => {
         </button>
       </div>
 
-      <div className="md:hidden mt-1.5 grid shrink-0 grid-cols-2 gap-1.5">
-        <div className="rounded-lg bg-emerald-50 px-2.5 py-1 text-emerald-900">
+      <div className="md:hidden mt-1.5 shrink-0">
+        <div className="rounded-lg border px-2.5 py-1 border-blue-600 bg-blue-600 text-white">
           <p className="text-[10px]">Terjual hari ini</p>
           <p className="text-sm font-bold leading-tight">
             {todayData?.data?.length ?? 0} HP
           </p>
         </div>
-        <div className="rounded-lg bg-blue-50 px-2.5 py-1 text-blue-900">
-          <p className="text-[10px]">Uang masuk hari ini</p>
-          <p className="text-sm font-bold leading-tight">
-            Rp {todayTotal.toLocaleString("id-ID")}
-          </p>
-        </div>
       </div>
-      <div className="md:hidden mt-1.5 shrink-0">
-        <QuickChips
-          chips={[
-            ...[
-              { label: "Hari ini", date: today },
-              { label: "Kemarin", date: localDate(1) },
-            ].map((d) => ({
-              key: d.label,
-              label: d.label,
-              color: "#047857",
-              active: filters.tanggal === d.date,
-              onClick: () => {
-                setFilters((prev) => ({
-                  ...prev,
-                  tanggal: prev.tanggal === d.date ? "" : d.date,
-                }));
-                setPage(1);
-              },
-            })),
-            ...[
-              { value: "CASH", label: "Cash", color: "#15803d" },
-              { value: "TRANSFER_BNI", label: "BNI", color: "#c2410c" },
-              { value: "TRANSFER_BRI", label: "BRI", color: "#1d4ed8" },
-              { value: "TRANSFER_MANDIRI", label: "Mandiri", color: "#6d28d9" },
-            ].map((m) => ({
-              key: m.value,
-              label: m.label,
-              color: m.color,
-              active: filters.metodeBayar === m.value,
-              onClick: () => {
-                setFilters((prev) => ({
-                  ...prev,
-                  metodeBayar: prev.metodeBayar === m.value ? "" : m.value,
-                }));
-                setPage(1);
-              },
-            })),
-          ]}
-        />
-      </div>
-
       {/* Filter & Sort Panel */}
-      <div className="bg-white rounded-xl border border-slate-200 shadow-sm my-1.5 sm:my-3 p-1.5 sm:p-2.5 space-y-2 md:flex md:items-center md:gap-2 md:space-y-0">
+      <div className="list-filters bg-white rounded-xl border border-slate-200 shadow-sm my-1.5 sm:my-3 p-1.5 sm:p-2.5 space-y-2 md:flex md:items-center md:gap-2 md:space-y-0">
         {/* Basic Filters - Compact on mobile */}
         <div
           className={`md:flex-1 grid grid-cols-2 sm:grid-cols-4 gap-2 ${filtersOpen ? "" : "max-sm:[&>*:not(:first-child)]:hidden"}`}
@@ -668,21 +598,23 @@ export const StaffPenjualanPage = () => {
             </button>
           </div>
 
-          <select
-            value={filters.metodeBayar}
-            onChange={(e) => {
-              setFilters((prev) => ({ ...prev, metodeBayar: e.target.value }));
-              setPage(1);
-            }}
-            className="w-full min-h-9 md:min-h-0 px-2.5 py-1.5 border border-slate-200 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-          >
-            <option value="">Semua Metode</option>
-            {METODE_BAYAR_OPTIONS.map((metode) => (
-              <option key={metode} value={metode}>
-                {metode}
-              </option>
-            ))}
-          </select>
+          <div className="relative">
+            <select
+              value={filters.metodeBayar}
+              onChange={(e) => {
+                setFilters((prev) => ({ ...prev, metodeBayar: e.target.value }));
+                setPage(1);
+              }}
+              className="w-full min-h-9 md:min-h-0 px-2.5 py-1.5 border border-slate-200 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+            >
+              <option value="">Semua Metode</option>
+              {METODE_BAYAR_OPTIONS.map((metode) => (
+                <option key={metode} value={metode}>
+                  {metode}
+                </option>
+              ))}
+            </select>
+          </div>
 
           {/* Brand Multi-Select Dropdown */}
           <div className="relative">
@@ -850,15 +782,6 @@ export const StaffPenjualanPage = () => {
                     Nama HP
                   </SortableTableHead>
                   <SortableTableHead
-                    field="hargaJual"
-                    sorts={sorts}
-                    onSort={handleHeaderSort}
-                    loading={isRefreshing}
-                    className="text-sm text-slate-600 border-l border-slate-200/70"
-                  >
-                    Harga Jual
-                  </SortableTableHead>
-                  <SortableTableHead
                     field="metodeBayar"
                     sorts={sorts}
                     onSort={handleHeaderSort}
@@ -910,9 +833,6 @@ export const StaffPenjualanPage = () => {
                         {item.inventory?.namaHP}
                       </div>
                     </TableCell>
-                    <TableCell className="px-2 py-2 text-sm text-slate-600 border-l border-slate-200/70">
-                      {formatRupiah(item.hargaJual)}
-                    </TableCell>
                     <TableCell className="px-2 py-2 text-sm border-l border-slate-200/70">
                       <span
                         className={`px-2 py-1 rounded text-xs font-medium ${
@@ -960,35 +880,6 @@ export const StaffPenjualanPage = () => {
         )}
       </div>
 
-      {/* Modal Template */}
-      {isFormOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="w-full max-w-3xl rounded-lg bg-white shadow-lg">
-            <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
-              <h2 className="text-base font-semibold text-slate-900">
-                {isEditMode ? "Edit Penjualan" : "Tambah Penjualan"}
-              </h2>
-              <button
-                type="button"
-                onClick={() => setIsFormOpen(false)}
-                className="rounded p-1 text-slate-500 hover:bg-slate-100"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <div className="p-6">
-              <p className="text-slate-600">
-                Form penjualan akan dibuat di sini.
-                {isEditMode && editingItem && (
-                  <span className="block mt-2 text-sm">
-                    Editing ID: {editingItem.id}
-                  </span>
-                )}
-              </p>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* Pagination */}
       {data?.pagination && (
