@@ -71,7 +71,10 @@ export const updatePenjualanSchema = z.preprocess(
         output.inventoryId = data.inventoryId ?? data.inventory_id;
       }
       if (hasKey("customerId") || hasKey("customer_id")) {
-        output.customerId = data.customerId ?? data.customer_id;
+        // Not "??": null is a real value here, it removes the customer
+        output.customerId = hasKey("customerId")
+          ? data.customerId
+          : data.customer_id;
       }
       if (hasKey("customerNama") || hasKey("customer_nama")) {
         output.customerNama = data.customerNama ?? data.customer_nama;
@@ -137,7 +140,8 @@ export const updatePenjualanSchema = z.preprocess(
       .optional()
       .nullable()
       .transform((val) => {
-        if (val === null || val === undefined) return null;
+        // undefined = not sent, which must not count as "remove the discount"
+        if (val === null || val === undefined) return val;
         if (typeof val === "string") return parseFloat(val);
         return val;
       }),

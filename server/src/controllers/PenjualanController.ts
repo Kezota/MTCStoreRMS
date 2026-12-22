@@ -1,5 +1,5 @@
 import { Request, Response, NextFunction } from "express";
-import { PrismaClient } from "@prisma/client";
+import { Prisma, PrismaClient } from "@prisma/client";
 import { AppError } from "../utils/http/AppError";
 import {
   createPenjualanSchema,
@@ -14,6 +14,81 @@ const customerSafeSelect = {
   nama: true,
   nomorHP: true,
   createdAt: true,
+};
+
+/**
+ * Mark a phone as sold. The database checks and changes the status in one step,
+ * so two people saving at the same moment can't both sell the same phone.
+ */
+const claimInventory = async (
+  tx: Prisma.TransactionClient,
+  inventoryId: number,
+) => {
+  const claimed = await tx.inventoryHP.updateMany({
+    where: { id: inventoryId, status: "READY" },
+    data: { status: "TERJUAL" },
+  });
+
+  if (claimed.count === 0) {
+    throw new AppError("HP ini sudah terjual atau tidak READY", 400);
+  }
+
+  const oldSale = await tx.penjualan.findFirst({
+    where: { inventoryId },
+    select: { id: true },
+  });
+
+  if (oldSale) {
+    throw new AppError(
+      "HP ini masih punya data penjualan lama. Minta admin hapus penjualan itu dulu.",
+      400,
+    );
+  }
+};
+
+/**
+ * Put a phone back on sale, unless another sale still uses it
+ */
+const releaseInventory = async (
+  tx: Prisma.TransactionClient,
+  inventoryId: number,
+) => {
+  await tx.inventoryHP.updateMany({
+    where: { id: inventoryId, penjualan: { none: {} } },
+    data: { status: "READY" },
+  });
+};
+
+/**
+ * Find or create the customer typed in the sale form. The phone number is
+ * optional; one that belongs to someone else is refused, never swapped silently.
+ */
+const resolveTypedCustomer = async (
+  tx: Prisma.TransactionClient,
+  nama: string,
+  nomorHP?: string,
+) => {
+  if (nomorHP) {
+    const owner = await tx.customer.findFirst({
+      where: { nomorHP },
+      select: { id: true, nama: true },
+    });
+
+    if (owner) {
+      if (owner.nama.trim().toLowerCase() === nama.trim().toLowerCase()) {
+        return owner.id;
+      }
+      throw new AppError(
+        `Nomor HP ini sudah terdaftar atas nama ${owner.nama}. Pilih ${owner.nama} dari daftar customer, atau ganti nomornya.`,
+        409,
+      );
+    }
+  }
+
+  const customer = await tx.customer.create({
+    data: { nama, nomorHP: nomorHP || null },
+  });
+  return customer.id;
 };
 
 /**
@@ -349,11 +424,6 @@ export const createPenjualan = async (
       throw new AppError("Inventory item not found", 404);
     }
 
-    // Check if inventory is already sold
-    if (inventory.status === "TERJUAL") {
-      throw new AppError("Inventory item is already sold", 400);
-    }
-
     // Calculate profit: hargaJual - diskon - (modalFinal or modalAwal if modalFinal is 0)
     let modalBase = parseFloat(String(inventory.modalFinal));
     if (!modalBase || modalBase === 0) {
@@ -363,44 +433,31 @@ export const createPenjualan = async (
     const finalDiskon = diskon ? parseFloat(String(diskon)) : 0;
     const calculatedProfit = hargaJual - finalDiskon - modalBase;
 
-    let resolvedCustomerId: number | null = null;
-
-    if (customerId) {
-      const existingCustomer = await prisma.customer.findUnique({
-        where: { id: customerId },
-        select: {
-          id: true,
-        },
-      });
-
-      if (!existingCustomer) {
-        throw new AppError("Customer not found", 404);
-      }
-
-      resolvedCustomerId = existingCustomer.id;
-    } else if (customerNama && customerNomorHP) {
-      const existingCustomer = await prisma.customer.findFirst({
-        where: { nomorHP: customerNomorHP },
-        select: {
-          id: true,
-        },
-      });
-
-      if (existingCustomer) {
-        resolvedCustomerId = existingCustomer.id;
-      } else {
-        const newCustomer = await prisma.customer.create({
-          data: {
-            nama: customerNama,
-            nomorHP: customerNomorHP,
-          },
-        });
-        resolvedCustomerId = newCustomer.id;
-      }
-    }
-
-    // Create penjualan and update inventory status in a transaction
+    // All or nothing: a refused sale leaves no half-saved customer or status
     const result = await prisma.$transaction(async (tx) => {
+      await claimInventory(tx, inventoryId);
+
+      let resolvedCustomerId: number | null = null;
+
+      if (customerId) {
+        const existingCustomer = await tx.customer.findUnique({
+          where: { id: customerId },
+          select: { id: true },
+        });
+
+        if (!existingCustomer) {
+          throw new AppError("Customer not found", 404);
+        }
+
+        resolvedCustomerId = existingCustomer.id;
+      } else if (customerNama) {
+        resolvedCustomerId = await resolveTypedCustomer(
+          tx,
+          customerNama,
+          customerNomorHP,
+        );
+      }
+
       // Create penjualan record
       const penjualan = await tx.penjualan.create({
         data: {
@@ -425,12 +482,6 @@ export const createPenjualan = async (
             },
           },
         },
-      });
-
-      // Update inventory status to TERJUAL
-      await tx.inventoryHP.update({
-        where: { id: inventoryId },
-        data: { status: "TERJUAL" },
       });
 
       return penjualan;
@@ -497,13 +548,6 @@ export const updatePenjualan = async (
       if (!inventory) {
         throw new AppError("Inventory item not found", 404);
       }
-
-      if (
-        inventory.status === "TERJUAL" &&
-        inventory.id !== existingPenjualan.inventoryId
-      ) {
-        throw new AppError("New inventory item is already sold", 400);
-      }
     }
 
     // Build update data - only include fields that are provided
@@ -511,28 +555,9 @@ export const updatePenjualan = async (
 
     if (tanggal) updateData.tanggal = new Date(tanggal);
     if (metodeBayar) updateData.metodeBayar = metodeBayar;
-    if (keterangan !== undefined) updateData.keterangan = keterangan;
+    if (keterangan !== undefined) updateData.keterangan = keterangan || null;
 
-    if (customerNama && customerNomorHP) {
-      const existingCustomer = await prisma.customer.findFirst({
-        where: { nomorHP: customerNomorHP },
-        select: {
-          id: true,
-        },
-      });
-
-      if (existingCustomer) {
-        updateData.customerId = existingCustomer.id;
-      } else {
-        const newCustomer = await prisma.customer.create({
-          data: {
-            nama: customerNama,
-            nomorHP: customerNomorHP,
-          },
-        });
-        updateData.customerId = newCustomer.id;
-      }
-    } else if (customerId !== undefined) {
+    if (!customerNama && customerId !== undefined) {
       if (customerId === null) {
         updateData.customerId = null;
       } else {
@@ -587,43 +612,36 @@ export const updatePenjualan = async (
 
       // Update all profit-related fields
       updateData.hargaJual = finalHargaJual;
-      updateData.diskon =
-        diskon !== null && diskon !== undefined
-          ? diskon
-          : existingPenjualan.diskon;
+      // Left out = keep the discount; null or 0 = remove it
+      if (diskon !== undefined) updateData.diskon = diskon || null;
       if (inventoryId !== undefined && inventoryId !== null)
         updateData.inventoryId = inventoryId;
       updateData.profit = calculatedProfit;
     }
 
-    // If inventoryId is being changed, update inventory statuses
-    if (inventoryId && inventoryId !== existingPenjualan.inventoryId) {
-      await prisma.$transaction(async (tx) => {
-        // Set old inventory back to READY
-        await tx.inventoryHP.update({
-          where: { id: existingPenjualan.inventoryId },
-          data: { status: "READY" },
-        });
+    await prisma.$transaction(async (tx) => {
+      // Swapping the phone: the old one is for sale again, the new one is sold
+      if (inventoryId && inventoryId !== existingPenjualan.inventoryId) {
+        await claimInventory(tx, inventoryId);
+      }
 
-        // Set new inventory to TERJUAL
-        await tx.inventoryHP.update({
-          where: { id: inventoryId },
-          data: { status: "TERJUAL" },
-        });
+      if (customerNama) {
+        updateData.customerId = await resolveTypedCustomer(
+          tx,
+          customerNama,
+          customerNomorHP,
+        );
+      }
 
-        // Update penjualan
-        await tx.penjualan.update({
-          where: { id: parseInt(id) },
-          data: updateData,
-        });
-      });
-    } else {
-      // Just update penjualan without inventory status changes
-      await prisma.penjualan.update({
+      await tx.penjualan.update({
         where: { id: parseInt(id) },
         data: updateData,
       });
-    }
+
+      if (inventoryId && inventoryId !== existingPenjualan.inventoryId) {
+        await releaseInventory(tx, existingPenjualan.inventoryId);
+      }
+    });
 
     // Fetch updated penjualan
     const penjualan = await prisma.penjualan.findUnique({
@@ -670,11 +688,7 @@ export const deletePenjualan = async (
         where: { id: parseInt(id) },
       });
 
-      // Set inventory back to READY
-      await tx.inventoryHP.update({
-        where: { id: existingPenjualan.inventoryId },
-        data: { status: "READY" },
-      });
+      await releaseInventory(tx, existingPenjualan.inventoryId);
     });
 
     res.json({

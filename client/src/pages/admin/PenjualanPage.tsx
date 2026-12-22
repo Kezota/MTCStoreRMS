@@ -57,7 +57,12 @@ interface FilterState {
   tanggal: string;
 }
 
-const METODE_BAYAR_OPTIONS = ["CASH", "TRANSFER_BNI", "TRANSFER_BRI"];
+const METODE_BAYAR_OPTIONS = [
+  "CASH",
+  "TRANSFER_BNI",
+  "TRANSFER_BRI",
+  "TRANSFER_MANDIRI",
+];
 
 // Numbers and dates read best biggest/newest first on the first click
 const DESC_FIRST_FIELDS = ["tanggal", "hargaJual", "modalFinal", "diskon", "profit"];

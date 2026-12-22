@@ -541,7 +541,28 @@ export const updateInventory = async (
       updateData.cashback = currentModalAwal - modalFinal;
     }
 
+    // Only modal awal sent: keep the cashback, so modal final moves with it
+    else if (updateData.modalAwal !== undefined) {
+      updateData.modalFinal =
+        updateData.modalAwal - Number(existingInventory.cashback || 0);
+    }
+
     if (status) updateData.status = status;
+
+    // A phone with a sale can't go back on sale, or it would be sold twice
+    if (status === "READY" && existingInventory.status !== "READY") {
+      const sale = await prisma.penjualan.findFirst({
+        where: { inventoryId: existingInventory.id },
+        select: { id: true },
+      });
+
+      if (sale) {
+        throw new AppError(
+          "HP ini masih punya data penjualan. Hapus penjualannya, nanti HP otomatis READY lagi.",
+          400,
+        );
+      }
+    }
 
     if (updateData.modalFinal !== undefined && !(updateData.modalFinal > 0)) {
       throw new AppError(
@@ -558,11 +579,8 @@ export const updateInventory = async (
         data: updateData,
       });
 
-      // If modalAwal or modalFinal changed, update profit for related penjualan
-      if (
-        (modalAwal !== undefined && modalAwal !== null) ||
-        (modalFinal !== undefined && modalFinal !== null)
-      ) {
+      // Profit always follows the modal that was actually saved
+      if (updateData.modalFinal !== undefined) {
         // Find all penjualan for this inventory
         const penjualanList = await tx.penjualan.findMany({
           where: { inventoryId: parseInt(id) },
@@ -570,14 +588,9 @@ export const updateInventory = async (
 
         // Recalculate profit for each penjualan
         for (const penjualan of penjualanList) {
-          let newModalBase =
-            modalFinal !== undefined && modalFinal !== null
-              ? parseFloat(String(modalFinal))
-              : parseFloat(String(updatedInventory.modalAwal));
-
-          if (!newModalBase || newModalBase === 0) {
-            newModalBase = parseFloat(String(updatedInventory.modalAwal));
-          }
+          const newModalBase =
+            Number(updatedInventory.modalFinal) ||
+            Number(updatedInventory.modalAwal);
 
           const newProfit =
             parseFloat(String(penjualan.hargaJual)) -
@@ -731,9 +744,17 @@ export const deleteInventory = async (
       throw new AppError("Inventory item not found", 404);
     }
 
-    await prisma.inventoryHP.delete({
-      where: { id: parseInt(id) },
+    // Deleting a phone also deletes its sales, so only delete one without any
+    const deleted = await prisma.inventoryHP.deleteMany({
+      where: { id: parseInt(id), penjualan: { none: {} } },
     });
+
+    if (deleted.count === 0) {
+      throw new AppError(
+        "HP ini sudah punya data penjualan, jadi tidak bisa dihapus.",
+        400,
+      );
+    }
 
     res.json({
       status: "success",

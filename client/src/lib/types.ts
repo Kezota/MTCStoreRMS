@@ -175,7 +175,7 @@ export interface CreatePenjualanRequest {
   diskon?: number | null;
   profit: number;
   metodeBayar: string;
-  keterangan?: string;
+  keterangan?: string | null;
 }
 
 export interface UpdatePenjualanRequest {
@@ -188,7 +188,7 @@ export interface UpdatePenjualanRequest {
   diskon?: number | null;
   profit?: number;
   metodeBayar?: string;
-  keterangan?: string;
+  keterangan?: string | null;
 }
 // Customer Types
 export interface Customer {

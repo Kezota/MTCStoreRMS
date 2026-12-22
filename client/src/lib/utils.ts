@@ -161,3 +161,16 @@ export function localDate(daysAgo = 0): string {
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
+
+// Every year with a sale, oldest first, always including this year
+export function salesYears(
+  inventory: { penjualan?: { tanggal: string }[] }[],
+): number[] {
+  const years = new Set([new Date().getFullYear()]);
+  inventory.forEach((item) =>
+    item.penjualan?.forEach((sale) =>
+      years.add(Number(sale.tanggal.slice(0, 4))),
+    ),
+  );
+  return [...years].sort((a, b) => a - b);
+}

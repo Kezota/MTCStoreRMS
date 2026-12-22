@@ -19,10 +19,12 @@ interface SummaryData {
   transferTotal: number;
   transferBNITotal: number;
   transferBRITotal: number;
+  transferMandiriTotal: number;
   todayCashTotal: number;
   todayTransferTotal: number;
   todayTransferBNITotal: number;
   todayTransferBRITotal: number;
+  todayTransferMandiriTotal: number;
 }
 
 interface YearSummaryData {
@@ -36,6 +38,7 @@ interface YearSummaryData {
   transferTotal: number;
   transferBNITotal: number;
   transferBRITotal: number;
+  transferMandiriTotal: number;
 }
 
 interface SummaryCardsProps {
@@ -151,6 +154,7 @@ const SummaryTable = ({
         ["Cash", s.todayCashTotal, s.cashTotal, y.cashTotal],
         ["TF BNI", s.todayTransferBNITotal, s.transferBNITotal, y.transferBNITotal],
         ["TF BRI", s.todayTransferBRITotal, s.transferBRITotal, y.transferBRITotal],
+        ["TF Mandiri", s.todayTransferMandiriTotal, s.transferMandiriTotal, y.transferMandiriTotal],
         ["Total TF", s.todayTransferTotal, s.transferTotal, y.transferTotal],
       ],
     ],
@@ -299,6 +303,10 @@ export const SummaryCards = (props: SummaryCardsProps) => {
                 value={formatRupiah(summary.transferBRITotal)}
               />
               <Row
+                label="Transfer Mandiri"
+                value={formatRupiah(summary.transferMandiriTotal)}
+              />
+              <Row
                 label="Total Transfer"
                 value={formatRupiah(summary.transferTotal)}
                 strong
@@ -355,6 +363,10 @@ export const SummaryCards = (props: SummaryCardsProps) => {
               value={formatRupiah(summary.todayTransferBRITotal)}
             />
             <Row
+              label="Transfer Mandiri"
+              value={formatRupiah(summary.todayTransferMandiriTotal)}
+            />
+            <Row
               label="Total Transfer"
               value={formatRupiah(summary.todayTransferTotal)}
               strong
@@ -403,6 +415,10 @@ export const SummaryCards = (props: SummaryCardsProps) => {
             <Row
               label="Transfer BRI"
               value={formatRupiah(yearSummary.transferBRITotal)}
+            />
+            <Row
+              label="Transfer Mandiri"
+              value={formatRupiah(yearSummary.transferMandiriTotal)}
             />
             <Row
               label="Total Transfer"

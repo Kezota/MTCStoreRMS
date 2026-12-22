@@ -98,7 +98,7 @@ const saveFormToStorage = (formData: FormData, variants: PhoneVariant[]) => {
   try {
     localStorage.setItem(
       FORM_STORAGE_KEY,
-      JSON.stringify({ form: formData, variants }),
+      JSON.stringify({ form: formData, variants, savedOn: localDate() }),
     );
   } catch (error) {
     console.error("Failed to save form to localStorage:", error);
@@ -174,7 +174,12 @@ export const InventoryFormModal = ({
       setLastEditedField(null);
       const saved = loadFormFromStorage();
       if (saved && saved.form && saved.variants) {
-        setForm(saved.form);
+        // A draft from another day must not carry its old date along
+        setForm(
+          saved.savedOn === localDate()
+            ? saved.form
+            : { ...saved.form, tanggalMasuk: localDate() },
+        );
         setPhoneVariants(saved.variants);
       } else {
         setForm({
@@ -403,12 +408,15 @@ export const InventoryFormModal = ({
     (!!form.modalFinal &&
       Number(form.modalFinal) !== Number(form.modalAwal));
   // Without cashback, Modal Final just follows Modal Awal
-  const changeModalAwal = (modalAwal: string) =>
+  const changeModalAwal = (modalAwal: string) => {
+    // Keep the cashback and let Modal Final move with the new Modal Awal
+    if (form.cashback && !lastEditedField) setLastEditedField("cashback");
     setForm((prev) => ({
       ...prev,
       modalAwal,
       modalFinal: showCashback ? prev.modalFinal : "",
     }));
+  };
 
   const isLoading =
     createMutation.isPending ||

@@ -3,7 +3,7 @@ import { tone } from "@/lib/tones";
 import { useGetPenjualan } from "@/hooks/queries/usePenjualanQueries";
 import { useGetInventory } from "@/hooks/queries/useInventoryQueries";
 import { Package } from "lucide-react";
-import { formatRupiah } from "@/lib/utils";
+import { formatRupiah, salesYears } from "@/lib/utils";
 import {
   FilterSection,
   SummaryCards,
@@ -73,6 +73,15 @@ export const LaporanPage = () => {
     sortOrder: "asc",
   });
 
+  // The monthly table can show an earlier year than the rest of the page
+  const { data: monthlyData, isPlaceholderData: isMonthlyLoading } =
+    useGetPenjualan({
+      startDate: `${selectedYear}-01-01`,
+      endDate: `${selectedYear}-12-31`,
+      sortBy: "tanggal",
+      sortOrder: "asc",
+    });
+
   const { data: inventoryData } = useGetInventory({ page: 1, limit: 10000 });
 
   const items = useMemo(() => data?.data ?? [], [data]);
@@ -111,6 +120,16 @@ export const LaporanPage = () => {
     });
   }, [items, filterBrand, filterMetode]);
 
+  const yearFilteredItems = useMemo(() => {
+    return yearItems.filter((item) => {
+      if (filterBrand !== "all" && (item.inventory?.brand || "-") !== filterBrand)
+        return false;
+      if (filterMetode !== "all" && (item.metodeBayar || "-") !== filterMetode)
+        return false;
+      return true;
+    });
+  }, [yearItems, filterBrand, filterMetode]);
+
   const summary = useMemo(() => {
     // Count items added to inventory within the date range (by tanggalMasuk)
     const barangMasukCount = inventoryItems.filter((item) => {
@@ -132,6 +151,7 @@ export const LaporanPage = () => {
         if (metode === "CASH") acc.cashTotal += sales;
         if (metode === "TRANSFER_BNI") acc.transferBNITotal += sales;
         if (metode === "TRANSFER_BRI") acc.transferBRITotal += sales;
+        if (metode === "TRANSFER_MANDIRI") acc.transferMandiriTotal += sales;
         if (metode === "TRANSFER")
           acc.transferOldTotal = (acc.transferOldTotal || 0) + sales;
         return acc;
@@ -146,12 +166,14 @@ export const LaporanPage = () => {
         cashTotal: 0,
         transferBNITotal: 0,
         transferBRITotal: 0,
+        transferMandiriTotal: 0,
         transferOldTotal: 0,
       },
     );
 
     const todayKey = toDateInput(new Date());
-    const todayData = filteredItems.filter((item) =>
+    // From the whole year, so today still shows when the period is e.g. Q1
+    const todayData = yearFilteredItems.filter((item) =>
       new Date(item.tanggal).toISOString().startsWith(todayKey),
     );
 
@@ -196,6 +218,14 @@ export const LaporanPage = () => {
       return acc;
     }, 0);
 
+    const todayTransferMandiri = todayData.reduce((acc, item) => {
+      const metode = (item.metodeBayar || "-").toUpperCase().trim();
+      if (metode === "TRANSFER_MANDIRI") {
+        return acc + parseNumber(item.hargaJual);
+      }
+      return acc;
+    }, 0);
+
     const todayTransferOld = todayData.reduce((acc, item) => {
       const metode = (item.metodeBayar || "-").toUpperCase().trim();
       if (metode === "TRANSFER") {
@@ -209,7 +239,8 @@ export const LaporanPage = () => {
       transferTotal:
         (totals.transferOldTotal || 0) +
         totals.transferBNITotal +
-        totals.transferBRITotal,
+        totals.transferBRITotal +
+        totals.transferMandiriTotal,
       totalBarangMasuk: barangMasukCount,
       todayProfit,
       todaySales,
@@ -218,11 +249,15 @@ export const LaporanPage = () => {
       todayTransaksi: todayData.length,
       todayCashTotal: todayCash,
       todayTransferTotal:
-        todayTransferOld + todayTransferBNI + todayTransferBRI,
+        todayTransferOld +
+        todayTransferBNI +
+        todayTransferBRI +
+        todayTransferMandiri,
       todayTransferBNITotal: todayTransferBNI,
       todayTransferBRITotal: todayTransferBRI,
+      todayTransferMandiriTotal: todayTransferMandiri,
     };
-  }, [filteredItems, inventoryItems, startDate, endDate]);
+  }, [filteredItems, yearFilteredItems, inventoryItems, startDate, endDate]);
 
   const dailySeries = useMemo(() => {
     if (!startDate || !endDate) return [];
@@ -258,14 +293,6 @@ export const LaporanPage = () => {
   }, [filteredItems, startDate, endDate]);
 
   const yearSummary = useMemo(() => {
-    const yearFilteredItems = yearItems.filter((item) => {
-      const brand = item.inventory?.brand || "-";
-      if (filterBrand !== "all" && brand !== filterBrand) return false;
-      if (filterMetode !== "all" && (item.metodeBayar || "-") !== filterMetode)
-        return false;
-      return true;
-    });
-
     // Count items added to inventory within the year (by tanggalMasuk)
     const yearBarangMasukCount = inventoryItems.filter((item) => {
       const itemDate = new Date(item.tanggalMasuk).toISOString().slice(0, 10);
@@ -285,6 +312,7 @@ export const LaporanPage = () => {
         if (metode === "CASH") acc.cashTotal += sales;
         if (metode === "TRANSFER_BNI") acc.transferBNITotal += sales;
         if (metode === "TRANSFER_BRI") acc.transferBRITotal += sales;
+        if (metode === "TRANSFER_MANDIRI") acc.transferMandiriTotal += sales;
         if (metode === "TRANSFER")
           acc.transferOldTotal = (acc.transferOldTotal || 0) + sales;
         return acc;
@@ -298,6 +326,7 @@ export const LaporanPage = () => {
         cashTotal: 0,
         transferBNITotal: 0,
         transferBRITotal: 0,
+        transferMandiriTotal: 0,
         transferOldTotal: 0,
       },
     );
@@ -307,29 +336,21 @@ export const LaporanPage = () => {
       transferTotal:
         (totals.transferOldTotal || 0) +
         totals.transferBNITotal +
-        totals.transferBRITotal,
+        totals.transferBRITotal +
+        totals.transferMandiriTotal,
       totalBarangMasuk: yearBarangMasukCount,
     };
   }, [
-    yearItems,
-    filterBrand,
-    filterMetode,
+    yearFilteredItems,
     inventoryItems,
     startOfYear,
     endOfYear,
   ]);
 
-  const availableYears = useMemo(() => {
-    if (yearItems.length === 0) return [today.getFullYear()];
-
-    const years = new Set<number>();
-    yearItems.forEach((item) => {
-      const year = new Date(item.tanggal).getFullYear();
-      years.add(year);
-    });
-
-    return Array.from(years).sort((a, b) => a - b);
-  }, [yearItems, today]);
+  const availableYears = useMemo(
+    () => salesYears(inventoryItems),
+    [inventoryItems],
+  );
 
   const monthlyFinance = useMemo(() => {
     const map = new Map(
@@ -346,7 +367,7 @@ export const LaporanPage = () => {
       ]),
     );
 
-    yearItems.forEach((item) => {
+    (monthlyData?.data ?? []).forEach((item) => {
       const date = new Date(item.tanggal);
       const year = date.getFullYear();
       const monthIndex = date.getMonth();
@@ -367,7 +388,7 @@ export const LaporanPage = () => {
     });
 
     return Array.from(map.values());
-  }, [yearItems, selectedYear]);
+  }, [monthlyData, selectedYear]);
 
   // Brand analysis uses the same period and filters as the rest of the page
   const brandFilteredItems = filteredItems;
@@ -422,7 +443,7 @@ export const LaporanPage = () => {
 
     switch (preset) {
       case "all":
-        setStartDate(startOfYear);
+        setStartDate(`${availableYears[0]}-01-01`);
         setEndDate(endOfYear);
         break;
       case "today": {
@@ -616,12 +637,14 @@ export const LaporanPage = () => {
             periodLabel={periodLabel}
           />
 
-          <MonthlyFinanceTable
-            data={monthlyFinance}
-            selectedYear={selectedYear}
-            availableYears={availableYears}
-            onYearChange={setSelectedYear}
-          />
+          <div className={isMonthlyLoading ? "opacity-50" : undefined}>
+            <MonthlyFinanceTable
+              data={monthlyFinance}
+              selectedYear={selectedYear}
+              availableYears={availableYears}
+              onYearChange={setSelectedYear}
+            />
+          </div>
         </>
       )}
     </div>

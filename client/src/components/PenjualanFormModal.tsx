@@ -139,7 +139,12 @@ export const PenjualanFormModal = ({
       if (savedDraft) {
         try {
           const draft = JSON.parse(savedDraft);
-          setForm(draft.form);
+          // A draft from another day must not carry its old date along
+          setForm(
+            draft.savedOn === localDate()
+              ? draft.form
+              : { ...draft.form, tanggal: localDate() },
+          );
           setCustomerMode(draft.customerMode || "new");
         } catch {
           // If parsing fails, use default
@@ -208,7 +213,7 @@ export const PenjualanFormModal = ({
       if (hasData) {
         localStorage.setItem(
           STORAGE_KEY,
-          JSON.stringify({ form, customerMode }),
+          JSON.stringify({ form, customerMode, savedOn: localDate() }),
         );
       }
     }
@@ -352,7 +357,12 @@ export const PenjualanFormModal = ({
       const baseData = {
         tanggal: normalizedTanggal,
         inventoryId: form.inventoryId,
-        customerId: hasExistingCustomer ? form.customerId : undefined,
+        // When editing, null tells the server to clear what was emptied here
+        customerId: hasExistingCustomer
+          ? form.customerId
+          : isEditMode && !hasNewCustomer
+            ? null
+            : undefined,
         customerNama: hasNewCustomer ? form.customerNama.trim() : undefined,
         customerNomorHP:
           hasNewCustomer && form.customerNomorHP.trim()
@@ -361,10 +371,10 @@ export const PenjualanFormModal = ({
         hargaJual: parseFloat(parseFromRupiah(form.hargaJual)),
         diskon: form.diskon
           ? parseFloat(parseFromRupiah(form.diskon))
-          : undefined,
+          : null,
         profit: parseFloat(parseFromRupiah(form.profit)),
         metodeBayar: form.metodeBayar,
-        keterangan: form.keterangan || undefined,
+        keterangan: form.keterangan || null,
       };
 
       try {

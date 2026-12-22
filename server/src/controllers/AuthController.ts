@@ -353,9 +353,18 @@ export const deleteUser = async (
       throw new AppError("User not found", 404);
     }
 
-    await prisma.user.delete({
-      where: { id: userId },
+    // Deleting an account also deletes the sales it entered, so only delete one
+    // without any
+    const deleted = await prisma.user.deleteMany({
+      where: { id: userId, penjualan: { none: {} } },
     });
+
+    if (deleted.count === 0) {
+      throw new AppError(
+        "Akun ini sudah pernah input penjualan, jadi tidak bisa dihapus. Ganti password-nya supaya tidak bisa dipakai login lagi.",
+        400,
+      );
+    }
 
     res.json({
       status: "success",

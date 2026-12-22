@@ -6,6 +6,7 @@ import {
   StaffMonthlyTransactionTable,
 } from "@/components/LaporanComponents";
 import { brandsList } from "@/lib/constants";
+import { salesYears } from "@/lib/utils";
 
 const toDateInput = (date: Date) => {
   const year = date.getFullYear();
@@ -44,12 +45,30 @@ export const StaffLaporanPage = () => {
   const startOfYear = toDateInput(new Date(today.getFullYear(), 0, 1));
   const endOfYear = toDateInput(new Date(today.getFullYear(), 11, 31));
 
+  // Early January also needs last year ("Kemarin", "Minggu ini"), and a custom
+  // range can start in any year
+  const weekAgo = toDateInput(
+    new Date(today.getFullYear(), today.getMonth(), today.getDate() - 7),
+  );
   const { data: yearData, isLoading: isYearLoading } = useGetPenjualan({
-    startDate: startOfYear,
+    startDate: [
+      startOfYear,
+      weekAgo,
+      ...(brandRange === "custom" && brandStartDate ? [brandStartDate] : []),
+    ].sort()[0],
     endDate: endOfYear,
     sortBy: "tanggal",
     sortOrder: "asc",
   });
+
+  // The monthly table can show an earlier year
+  const { data: monthlyData, isPlaceholderData: isMonthlyLoading } =
+    useGetPenjualan({
+      startDate: `${selectedYear}-01-01`,
+      endDate: `${selectedYear}-12-31`,
+      sortBy: "tanggal",
+      sortOrder: "asc",
+    });
 
   const { data: inventoryData } = useGetInventory({ page: 1, limit: 10000 });
 
@@ -59,24 +78,19 @@ export const StaffLaporanPage = () => {
     [inventoryData],
   );
 
-  const availableYears = useMemo(() => {
-    if (yearItems.length === 0) return [today.getFullYear()];
+  const monthlyItems = useMemo(() => monthlyData?.data ?? [], [monthlyData]);
 
-    const years = new Set<number>();
-    yearItems.forEach((item) => {
-      const year = new Date(item.tanggal).getFullYear();
-      years.add(year);
-    });
-
-    return Array.from(years).sort((a, b) => a - b);
-  }, [yearItems, today]);
+  const availableYears = useMemo(
+    () => salesYears(inventoryItems),
+    [inventoryItems],
+  );
 
   // Get all brands from year data - group non-standard brands as OTHERS
   const allBrands = useMemo(() => {
     const standardBrands = brandsList.filter((b) => b !== "OTHERS");
     const brandsInData = new Set<string>();
 
-    yearItems.forEach((item) => {
+    monthlyItems.forEach((item) => {
       const brand = (item.inventory?.brand || "-").toUpperCase();
       if (standardBrands.includes(brand as (typeof standardBrands)[number])) {
         brandsInData.add(brand);
@@ -84,7 +98,7 @@ export const StaffLaporanPage = () => {
     });
 
     // Check if there are any non-standard brands
-    const hasOthers = yearItems.some((item) => {
+    const hasOthers = monthlyItems.some((item) => {
       const brand = (item.inventory?.brand || "-").toUpperCase();
       return !standardBrands.includes(brand as (typeof standardBrands)[number]);
     });
@@ -95,7 +109,7 @@ export const StaffLaporanPage = () => {
     }
 
     return result;
-  }, [yearItems]);
+  }, [monthlyItems]);
 
   // Monthly transactions grouped by brand
   const monthlyTransactions = useMemo(() => {
@@ -110,7 +124,7 @@ export const StaffLaporanPage = () => {
       ]),
     );
 
-    yearItems.forEach((item) => {
+    monthlyItems.forEach((item) => {
       const date = new Date(item.tanggal);
       const year = date.getFullYear();
       const monthIndex = date.getMonth();
@@ -136,7 +150,7 @@ export const StaffLaporanPage = () => {
     });
 
     return Array.from(map.values());
-  }, [yearItems, selectedYear]);
+  }, [monthlyItems, selectedYear]);
 
   const brandRangeInfo = useMemo(() => {
     const now = new Date();
@@ -344,13 +358,15 @@ export const StaffLaporanPage = () => {
             onBrandEndDateChange={setBrandEndDate}
           />
 
-          <StaffMonthlyTransactionTable
-            data={monthlyTransactions}
-            selectedYear={selectedYear}
-            availableYears={availableYears}
-            onYearChange={setSelectedYear}
-            brands={allBrands}
-          />
+          <div className={isMonthlyLoading ? "opacity-50" : undefined}>
+            <StaffMonthlyTransactionTable
+              data={monthlyTransactions}
+              selectedYear={selectedYear}
+              availableYears={availableYears}
+              onYearChange={setSelectedYear}
+              brands={allBrands}
+            />
+          </div>
         </>
       )}
     </div>
