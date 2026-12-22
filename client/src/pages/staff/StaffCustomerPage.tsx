@@ -219,7 +219,7 @@ export const StaffCustomerPage = () => {
   const activeFilterCount = [filters.searchNomorHP, filters.searchHP, filters.brand].filter(Boolean).length;
 
   return (
-    <div className="w-full flex h-[calc(100dvh-5.0625rem)] min-h-[26rem] flex-col sm:h-[calc(100dvh-4.5625rem)]">
+    <div className="w-full flex h-[calc(100dvh-5.0625rem-var(--bottom-nav))] min-h-[26rem] flex-col sm:h-[calc(100dvh-4.5625rem-var(--bottom-nav))]">
       {/* View Modal */}
       {viewingItem && (
         <div

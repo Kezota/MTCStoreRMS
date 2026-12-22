@@ -214,7 +214,7 @@ export const StaffInventoryPage = () => {
   const activeFilterCount = [filters.status, filters.brands.length > 0, filters.tanggal].filter(Boolean).length;
 
   return (
-    <div className="space-y-3 sm:space-y-4 flex h-[calc(100dvh-5.0625rem)] min-h-[26rem] flex-col sm:h-[calc(100dvh-4.5625rem)]">
+    <div className="space-y-3 sm:space-y-4 flex h-[calc(100dvh-5.0625rem-var(--bottom-nav))] min-h-[26rem] flex-col sm:h-[calc(100dvh-4.5625rem-var(--bottom-nav))]">
       {/* Page Header */}
       <div className="flex items-center justify-between">
         <div>

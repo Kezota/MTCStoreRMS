@@ -33,7 +33,7 @@ export const UpdatePrompt = () => {
   return (
     <div
       role="status"
-      className="pointer-events-auto fixed inset-x-3 bottom-3 z-[100] mx-auto flex max-w-sm items-center gap-2 rounded-xl border border-slate-200 bg-white p-3 shadow-lg"
+      className="pointer-events-auto fixed inset-x-3 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] md:bottom-3 z-[100] mx-auto flex max-w-sm items-center gap-2 rounded-xl border border-slate-200 bg-white p-3 shadow-lg"
     >
       <p className="flex-1 text-sm font-medium text-slate-800">
         Ada versi baru aplikasi.

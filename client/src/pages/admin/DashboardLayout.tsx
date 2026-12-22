@@ -1,13 +1,12 @@
 import { Link, useNavigate, useLocation, Outlet } from "react-router-dom";
-import { LogOut, Menu, X } from "lucide-react";
+import { LogOut } from "lucide-react";
 import { showToast } from "../../lib/toast";
-import { useState } from "react";
+import { BottomNav } from "../../components/BottomNav";
 import { useGetCurrentUser } from "../../hooks/queries";
 
 export const DashboardLayout = () => {
   const navigate = useNavigate();
   const location = useLocation();
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const { data: currentUser } = useGetCurrentUser(true);
 
   const handleLogout = () => {
@@ -32,7 +31,7 @@ export const DashboardLayout = () => {
       : navLinks.filter((link) => link.path !== "/dashboard/staff");
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen bg-gray-50 [--bottom-nav:calc(3.5rem+env(safe-area-inset-bottom))] md:[--bottom-nav:0px]">
       {/* Navbar */}
       <nav className="bg-white border-b border-gray-200 sticky top-0 z-50 shadow-sm">
         <div className="w-full mx-auto px-3 sm:px-6 lg:px-12">
@@ -82,54 +81,17 @@ export const DashboardLayout = () => {
                 <span className="hidden sm:inline">Logout</span>
               </button>
 
-              {/* Mobile Menu Button */}
-              <button
-                onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-                aria-label={isMobileMenuOpen ? "Tutup menu" : "Buka menu"}
-                aria-expanded={isMobileMenuOpen}
-                className="md:hidden -mr-1.5 flex min-h-9 min-w-9 items-center justify-center rounded-lg hover:bg-gray-100 active:bg-gray-200 transition"
-              >
-                {isMobileMenuOpen ? (
-                  <X className="w-5 h-5 text-gray-700" />
-                ) : (
-                  <Menu className="w-5 h-5 text-gray-700" />
-                )}
-              </button>
             </div>
           </div>
-
-          {/* Mobile Navigation Menu */}
-          {isMobileMenuOpen && (
-            <div className="md:hidden pb-2 border-t border-gray-200 pt-1.5">
-              <div className="flex flex-col gap-0.5">
-                {visibleNavLinks.map((link) => {
-                  const isActive = location.pathname === link.path;
-                  return (
-                    <Link
-                      key={link.path}
-                      to={link.path}
-                      onClick={() => setIsMobileMenuOpen(false)}
-                      aria-current={isActive ? "page" : undefined}
-                      className={`flex items-center min-h-9 px-3 py-2 rounded-md text-sm transition ${
-                        isActive
-                          ? "bg-blue-600 text-white font-semibold shadow-sm"
-                          : "text-gray-700 font-medium hover:bg-gray-100 active:bg-gray-200"
-                      }`}
-                    >
-                      {link.name}
-                    </Link>
-                  );
-                })}
-              </div>
-            </div>
-          )}
         </div>
       </nav>
 
       {/* Main Content */}
-      <main className="w-full mx-auto px-3 py-4 sm:px-6 sm:py-3 lg:px-12">
+      <main className="w-full mx-auto px-3 pt-4 pb-[calc(1rem+var(--bottom-nav))] sm:px-6 sm:pt-3 sm:pb-[calc(0.75rem+var(--bottom-nav))] lg:px-12">
         <Outlet />
       </main>
+
+      <BottomNav links={visibleNavLinks} />
     </div>
   );
 };
