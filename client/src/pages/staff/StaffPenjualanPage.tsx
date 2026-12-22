@@ -1,6 +1,7 @@
 import { useEffect, useState, useMemo } from "react";
 import { useGetPenjualan } from "@/hooks/queries/usePenjualanQueries";
 import { useGetInventory } from "@/hooks/queries/useInventoryQueries";
+import { useGetCurrentUser } from "@/hooks/queries/useAuthQueries";
 import { PenjualanFormModal } from "@/components/PenjualanFormModal";
 import {
   Table,
@@ -71,7 +72,17 @@ const SORT_FIELD_OPTIONS = [
   { value: "createdAt", label: "Created At" },
 ];
 
+// Same rule as the server: karyawan correct their own sale for 10 minutes
+const EDIT_WINDOW_MS = 10 * 60 * 1000;
+
 export const StaffPenjualanPage = () => {
+  const { data: currentUser } = useGetCurrentUser();
+  const canEdit = (item: PenjualanItem) =>
+    currentUser?.role === "ADMIN" ||
+    (!!currentUser &&
+      item.user?.id === currentUser.id &&
+      Date.now() - new Date(item.createdAt).getTime() < EDIT_WINDOW_MS);
+
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(500);
   const [filters, setFilters] = useState<FilterState>({
@@ -868,7 +879,9 @@ export const StaffPenjualanPage = () => {
                         </button>
                         <button
                           onClick={() => handleOpenEdit(item)}
-                          className="inline-flex items-center gap-0.5 p-1 text-blue-600 hover:bg-blue-50 rounded transition"
+                          className={`inline-flex items-center gap-0.5 p-1 text-blue-600 hover:bg-blue-50 rounded transition ${
+                            canEdit(item) ? "" : "invisible"
+                          }`}
                           title="Edit"
                         >
                           <Edit2 className="w-4 h-4" />

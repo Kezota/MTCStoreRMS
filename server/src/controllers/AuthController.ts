@@ -1,10 +1,14 @@
 import { Request, Response, NextFunction } from "express";
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "../config/config";
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 import { AppError } from "../utils/http/AppError";
-
-const prisma = new PrismaClient();
+import { getJwtSecret, passwordStamp } from "../config/auth";
+import { accountSnapshot, writeAudit } from "../utils/audit";
+import {
+  clearLoginAttempts,
+  countLoginAttempt,
+} from "../middleware/loginLimit";
 
 /**
  * Register a new user
@@ -39,20 +43,31 @@ export const register = async (
     const hashedPassword = await bcrypt.hash(password, 10);
 
     // Create user
-    const user = await prisma.user.create({
-      data: {
-        username,
-        password: hashedPassword,
-        nama,
-        role: role || "STAFF", // Default to STAFF if not provided
-      },
-      select: {
-        id: true,
-        username: true,
-        nama: true,
-        role: true,
-        createdAt: true,
-      },
+    const user = await prisma.$transaction(async (tx) => {
+      const saved = await tx.user.create({
+        data: {
+          username,
+          password: hashedPassword,
+          nama,
+          role: role || "STAFF", // Default to STAFF if not provided
+        },
+        select: {
+          id: true,
+          username: true,
+          nama: true,
+          role: true,
+          createdAt: true,
+        },
+      });
+
+      await writeAudit(tx, req, {
+        entity: "AKUN",
+        entityId: saved.id,
+        title: saved.nama,
+        after: accountSnapshot(saved),
+      });
+
+      return saved;
     });
 
     res.status(201).json({
@@ -77,9 +92,16 @@ export const login = async (
     const { username, password } = req.body;
 
     // Validation
-    if (!username || !password) {
-      throw new AppError("Username and password are required", 400);
+    if (
+      typeof username !== "string" ||
+      typeof password !== "string" ||
+      !username ||
+      !password
+    ) {
+      throw new AppError("Username dan password harus diisi", 400);
     }
+
+    await countLoginAttempt(req, username);
 
     // Find user
     const user = await prisma.user.findUnique({
@@ -87,22 +109,27 @@ export const login = async (
     });
 
     if (!user) {
-      throw new AppError("Invalid username or password", 401);
+      throw new AppError("Username atau password salah", 401);
     }
 
     // Check password
     const isPasswordValid = await bcrypt.compare(password, user.password);
 
     if (!isPasswordValid) {
-      throw new AppError("Invalid username or password", 401);
+      throw new AppError("Username atau password salah", 401);
     }
 
-    // Generate JWT token
-    const jwtSecret = process.env.JWT_SECRET || "default-secret";
+    await clearLoginAttempts(req, username);
 
+    // Generate JWT token
     const token = jwt.sign(
-      { id: user.id, username: user.username, role: user.role },
-      jwtSecret,
+      {
+        id: user.id,
+        username: user.username,
+        role: user.role,
+        stamp: passwordStamp(user.password),
+      },
+      getJwtSecret(),
       // Karyawan sign in again every 7 days; an admin login does not expire
       user.role === "ADMIN" ? {} : { expiresIn: "7d" },
     );
@@ -221,20 +248,31 @@ export const createUser = async (
 
     const hashedPassword = await bcrypt.hash(password, 10);
 
-    const user = await prisma.user.create({
-      data: {
-        username,
-        password: hashedPassword,
-        nama,
-        role: role || "STAFF",
-      },
-      select: {
-        id: true,
-        username: true,
-        nama: true,
-        role: true,
-        createdAt: true,
-      },
+    const user = await prisma.$transaction(async (tx) => {
+      const saved = await tx.user.create({
+        data: {
+          username,
+          password: hashedPassword,
+          nama,
+          role: role || "STAFF",
+        },
+        select: {
+          id: true,
+          username: true,
+          nama: true,
+          role: true,
+          createdAt: true,
+        },
+      });
+
+      await writeAudit(tx, req, {
+        entity: "AKUN",
+        entityId: saved.id,
+        title: saved.nama,
+        after: accountSnapshot(saved),
+      });
+
+      return saved;
     });
 
     res.status(201).json({
@@ -303,16 +341,31 @@ export const updateUser = async (
       data.password = await bcrypt.hash(password, 10);
     }
 
-    const updatedUser = await prisma.user.update({
-      where: { id: userId },
-      data,
-      select: {
-        id: true,
-        username: true,
-        nama: true,
-        role: true,
-        createdAt: true,
-      },
+    const updatedUser = await prisma.$transaction(async (tx) => {
+      const saved = await tx.user.update({
+        where: { id: userId },
+        data,
+        select: {
+          id: true,
+          username: true,
+          nama: true,
+          role: true,
+          createdAt: true,
+        },
+      });
+
+      await writeAudit(tx, req, {
+        entity: "AKUN",
+        entityId: saved.id,
+        title: saved.nama,
+        before: { ...accountSnapshot(user), Password: "" },
+        after: {
+          ...accountSnapshot(saved),
+          Password: password ? "diganti" : "",
+        },
+      });
+
+      return saved;
     });
 
     res.json({
@@ -355,16 +408,25 @@ export const deleteUser = async (
 
     // Deleting an account also deletes the sales it entered, so only delete one
     // without any
-    const deleted = await prisma.user.deleteMany({
-      where: { id: userId, penjualan: { none: {} } },
-    });
+    await prisma.$transaction(async (tx) => {
+      const deleted = await tx.user.deleteMany({
+        where: { id: userId, penjualan: { none: {} } },
+      });
 
-    if (deleted.count === 0) {
-      throw new AppError(
-        "Akun ini sudah pernah input penjualan, jadi tidak bisa dihapus. Ganti password-nya supaya tidak bisa dipakai login lagi.",
-        400,
-      );
-    }
+      if (deleted.count === 0) {
+        throw new AppError(
+          "Akun ini sudah pernah input penjualan, jadi tidak bisa dihapus. Ganti password-nya supaya tidak bisa dipakai login lagi.",
+          400,
+        );
+      }
+
+      await writeAudit(tx, req, {
+        entity: "AKUN",
+        entityId: user.id,
+        title: user.nama,
+        before: accountSnapshot(user),
+      });
+    });
 
     res.json({
       status: "success",
@@ -405,11 +467,21 @@ export const changePassword = async (
     const hashedPassword = await bcrypt.hash(newPassword, 10);
 
     // Update password
-    await prisma.user.update({
-      where: { id: parseInt(userId) },
-      data: {
-        password: hashedPassword,
-      },
+    await prisma.$transaction(async (tx) => {
+      await tx.user.update({
+        where: { id: parseInt(userId) },
+        data: {
+          password: hashedPassword,
+        },
+      });
+
+      await writeAudit(tx, req, {
+        entity: "AKUN",
+        entityId: user.id,
+        title: user.nama,
+        before: { Password: "" },
+        after: { Password: "diganti" },
+      });
     });
 
     res.json({

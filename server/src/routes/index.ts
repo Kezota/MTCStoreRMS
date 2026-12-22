@@ -4,6 +4,7 @@ import inventoryRoutes from "./inventoryRoutes";
 import penjualanRoutes from "./penjualanRoutes";
 import dashboardRoutes from "./dashboardRoutes";
 import customerRoutes from "./customerRoutes";
+import auditRoutes from "./auditRoutes";
 
 const router = Router();
 
@@ -23,5 +24,6 @@ router.use("/api/inventory", inventoryRoutes);
 router.use("/api/penjualan", penjualanRoutes);
 router.use("/api/dashboard", dashboardRoutes);
 router.use("/api/customers", customerRoutes);
+router.use("/api/audit", auditRoutes);
 
 export default router;

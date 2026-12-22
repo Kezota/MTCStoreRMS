@@ -246,3 +246,26 @@ export interface CustomerPurchasesResponse {
   };
   data: CustomerPurchase[];
 }
+
+// History of edits and deletes
+export interface AuditLog {
+  id: number;
+  createdAt: string;
+  userNama: string;
+  action: "TAMBAH" | "EDIT" | "HAPUS";
+  entity: "PENJUALAN" | "STOK" | "CUSTOMER" | "AKUN";
+  title: string;
+  // Only `from` for a delete, only `to` for something new
+  changes: { label: string; from: string; to: string }[];
+}
+
+export interface AuditLogResponse {
+  status: string;
+  pagination: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
+  data: AuditLog[];
+}

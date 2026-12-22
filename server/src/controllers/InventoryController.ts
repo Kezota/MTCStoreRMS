@@ -1,14 +1,13 @@
 import { Request, Response, NextFunction } from "express";
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "../config/config";
 import { AppError } from "../utils/http/AppError";
+import { phoneSnapshot, phoneTitle, writeAudit } from "../utils/audit";
 import {
   createInventorySchema,
   updateInventorySchema,
   inventoryQuerySchema,
 } from "../utils/validators/inventoryValidators";
 import { z } from "zod";
-
-const prisma = new PrismaClient();
 
 /**
  * Get all inventory items with filters and pagination
@@ -604,6 +603,14 @@ export const updateInventory = async (
         }
       }
 
+      await writeAudit(tx, req, {
+        entity: "STOK",
+        entityId: updatedInventory.id,
+        title: phoneTitle(updatedInventory),
+        before: phoneSnapshot(existingInventory),
+        after: phoneSnapshot(updatedInventory),
+      });
+
       return updatedInventory;
     });
 
@@ -745,16 +752,25 @@ export const deleteInventory = async (
     }
 
     // Deleting a phone also deletes its sales, so only delete one without any
-    const deleted = await prisma.inventoryHP.deleteMany({
-      where: { id: parseInt(id), penjualan: { none: {} } },
-    });
+    await prisma.$transaction(async (tx) => {
+      const deleted = await tx.inventoryHP.deleteMany({
+        where: { id: parseInt(id), penjualan: { none: {} } },
+      });
 
-    if (deleted.count === 0) {
-      throw new AppError(
-        "HP ini sudah punya data penjualan, jadi tidak bisa dihapus.",
-        400,
-      );
-    }
+      if (deleted.count === 0) {
+        throw new AppError(
+          "HP ini sudah punya data penjualan, jadi tidak bisa dihapus.",
+          400,
+        );
+      }
+
+      await writeAudit(tx, req, {
+        entity: "STOK",
+        entityId: existingInventory.id,
+        title: phoneTitle(existingInventory),
+        before: phoneSnapshot(existingInventory),
+      });
+    });
 
     res.json({
       status: "success",

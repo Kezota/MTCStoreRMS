@@ -9,6 +9,7 @@ import {
   InventoryPage,
   PenjualanPage,
   CustomerPage,
+  RiwayatPage,
 } from "./pages";
 import {
   StaffDashboardLayout,
@@ -80,6 +81,11 @@ export const routes = [
         path: "laporan",
         handle: { title: "Laporan" },
         element: <LaporanPage />,
+      },
+      {
+        path: "riwayat",
+        handle: { title: "Riwayat" },
+        element: <RiwayatPage />,
       },
     ],
   },

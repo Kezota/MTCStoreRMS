@@ -90,3 +90,31 @@ model Customer {
 
   @@map("customers")
 }
+
+// Login tries, to stop someone guessing passwords
+model LoginAttempt {
+  id        Int      @id @default(autoincrement())
+  username  String   @db.VarChar(50)
+  ip        String   @db.VarChar(45)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([ip, createdAt])
+  @@map("login_attempts")
+}
+
+// Who edited or deleted what, and what it was before. No relation to users, so
+// the history stays when an account is deleted.
+model AuditLog {
+  id        Int      @id @default(autoincrement())
+  createdAt DateTime @default(now()) @map("created_at")
+  userId    Int      @map("user_id")
+  userNama  String   @map("user_nama") @db.VarChar(100)
+  action    String   @db.VarChar(10)
+  entity    String   @db.VarChar(20)
+  entityId  Int      @map("entity_id")
+  title     String   @db.VarChar(255)
+  changes   String   @db.Text
+
+  @@index([entity])
+  @@map("audit_logs")
+}

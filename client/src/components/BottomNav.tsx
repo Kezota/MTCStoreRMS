@@ -3,6 +3,7 @@ import { Link, useLocation } from "react-router-dom";
 import {
   BarChart3,
   ClipboardCheck,
+  History,
   Menu,
   Package,
   Plus,
@@ -25,6 +26,7 @@ const META: Record<string, { icon: LucideIcon; label: string; on: string }> = {
   laporan: { icon: BarChart3, label: "Laporan", on: "text-amber-700 bg-amber-100" },
   "stock-opname": { icon: ClipboardCheck, label: "Opname", on: "text-teal-700 bg-teal-100" },
   staff: { icon: UserCog, label: "Staff", on: "text-slate-800 bg-slate-200" },
+  riwayat: { icon: History, label: "Riwayat", on: "text-cyan-800 bg-cyan-100" },
 };
 const MAIN = ["inventory", "penjualan", "laporan"];
 
@@ -93,7 +95,7 @@ export const BottomNav = ({
               <span>Lainnya</span>
             </button>
           </PopoverTrigger>
-          <PopoverContent side="top" align="end" className="flex w-52 p-1">
+          <PopoverContent side="top" align="end" className="flex w-64 p-1">
             {rest.map(renderLink)}
           </PopoverContent>
         </Popover>

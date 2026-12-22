@@ -9,7 +9,7 @@ import {
 import {
   protect,
   restrictTo,
-  checkPenjualanEditTime,
+  checkPenjualanEdit,
 } from "../middleware/authMiddleware";
 
 const router = Router();
@@ -26,8 +26,8 @@ router.get("/:id", getPenjualanById);
 // POST create new penjualan (all authenticated users)
 router.post("/", createPenjualan);
 
-// PATCH update penjualan (staff: within 10 mins, admin: anytime)
-router.patch("/:id", checkPenjualanEditTime, updatePenjualan);
+// PATCH update penjualan (staff: own sale within 10 mins, admin: anytime)
+router.patch("/:id", checkPenjualanEdit, updatePenjualan);
 
 // DELETE penjualan (ADMIN only)
 router.delete("/:id", restrictTo("ADMIN"), deletePenjualan);

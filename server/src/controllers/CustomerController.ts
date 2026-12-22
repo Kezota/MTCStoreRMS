@@ -1,14 +1,13 @@
 import { Request, Response, NextFunction } from "express";
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "../config/config";
 import { AppError } from "../utils/http/AppError";
+import { customerSnapshot, writeAudit } from "../utils/audit";
 import {
   createCustomerSchema,
   updateCustomerSchema,
   customerQuerySchema,
   customerPurchasesQuerySchema,
 } from "../utils/validators/customerValidators";
-
-const prisma = new PrismaClient();
 
 const customerSafeSelect = {
   id: true,
@@ -413,6 +412,7 @@ export const updateCustomer = async (
       where: { id: parseInt(id) },
       select: {
         id: true,
+        nama: true,
         nomorHP: true,
       },
     });
@@ -440,9 +440,21 @@ export const updateCustomer = async (
     if (nama !== undefined && nama !== null) updateData.nama = nama;
     if (nomorHP !== undefined && nomorHP !== null) updateData.nomorHP = nomorHP;
 
-    const customer = await prisma.customer.update({
-      where: { id: parseInt(id) },
-      data: updateData,
+    const customer = await prisma.$transaction(async (tx) => {
+      const updated = await tx.customer.update({
+        where: { id: parseInt(id) },
+        data: updateData,
+      });
+
+      await writeAudit(tx, req, {
+        entity: "CUSTOMER",
+        entityId: updated.id,
+        title: updated.nama,
+        before: customerSnapshot(existingCustomer),
+        after: customerSnapshot(updated),
+      });
+
+      return updated;
     });
 
     res.json({
@@ -471,6 +483,8 @@ export const deleteCustomer = async (
       where: { id: parseInt(id) },
       select: {
         id: true,
+        nama: true,
+        nomorHP: true,
       },
     });
 
@@ -478,8 +492,17 @@ export const deleteCustomer = async (
       throw new AppError("Customer not found", 404);
     }
 
-    await prisma.customer.delete({
-      where: { id: parseInt(id) },
+    await prisma.$transaction(async (tx) => {
+      await tx.customer.delete({
+        where: { id: parseInt(id) },
+      });
+
+      await writeAudit(tx, req, {
+        entity: "CUSTOMER",
+        entityId: existingCustomer.id,
+        title: existingCustomer.nama,
+        before: customerSnapshot(existingCustomer),
+      });
     });
 
     res.json({

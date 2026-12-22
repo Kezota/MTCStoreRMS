@@ -1,13 +1,13 @@
 import { Request, Response, NextFunction } from "express";
-import { Prisma, PrismaClient } from "@prisma/client";
+import { Prisma } from "@prisma/client";
+import { prisma } from "../config/config";
 import { AppError } from "../utils/http/AppError";
+import { phoneTitle, saleSnapshot, writeAudit } from "../utils/audit";
 import {
   createPenjualanSchema,
   updatePenjualanSchema,
   penjualanQuerySchema,
 } from "../utils/validators/penjualanValidators";
-
-const prisma = new PrismaClient();
 
 const customerSafeSelect = {
   id: true,
@@ -533,6 +533,7 @@ export const updatePenjualan = async (
     // Check if penjualan exists
     const existingPenjualan = await prisma.penjualan.findUnique({
       where: { id: parseInt(id) },
+      include: { inventory: true, customer: true },
     });
 
     if (!existingPenjualan) {
@@ -633,14 +634,23 @@ export const updatePenjualan = async (
         );
       }
 
-      await tx.penjualan.update({
+      const updated = await tx.penjualan.update({
         where: { id: parseInt(id) },
         data: updateData,
+        include: { inventory: true, customer: true },
       });
 
       if (inventoryId && inventoryId !== existingPenjualan.inventoryId) {
         await releaseInventory(tx, existingPenjualan.inventoryId);
       }
+
+      await writeAudit(tx, req, {
+        entity: "PENJUALAN",
+        entityId: updated.id,
+        title: phoneTitle(updated.inventory),
+        before: saleSnapshot(existingPenjualan),
+        after: saleSnapshot(updated),
+      });
     });
 
     // Fetch updated penjualan
@@ -675,6 +685,7 @@ export const deletePenjualan = async (
     // Check if penjualan exists
     const existingPenjualan = await prisma.penjualan.findUnique({
       where: { id: parseInt(id) },
+      include: { inventory: true, customer: true },
     });
 
     if (!existingPenjualan) {
@@ -689,6 +700,13 @@ export const deletePenjualan = async (
       });
 
       await releaseInventory(tx, existingPenjualan.inventoryId);
+
+      await writeAudit(tx, req, {
+        entity: "PENJUALAN",
+        entityId: existingPenjualan.id,
+        title: phoneTitle(existingPenjualan.inventory),
+        before: saleSnapshot(existingPenjualan),
+      });
     });
 
     res.json({

@@ -23,6 +23,7 @@ export const DashboardLayout = () => {
     { name: "Stock Opname", path: "/dashboard/stock-opname" },
     { name: "Customer", path: "/dashboard/customers" },
     { name: "Staff", path: "/dashboard/staff" },
+    { name: "Riwayat", path: "/dashboard/riwayat" },
   ];
 
   const visibleNavLinks =

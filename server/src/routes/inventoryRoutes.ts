@@ -19,8 +19,8 @@ router.use(protect);
 // Get all inventory items (with optional filters)
 router.get("/", getAllInventory);
 
-// Get modalAwal list by namaHP
-router.get("/by-nama", getInventoryModalsByNamaHP);
+// Get modalAwal list by namaHP (ADMIN only)
+router.get("/by-nama", restrictTo("ADMIN"), getInventoryModalsByNamaHP);
 
 // Get unique nama HP filtered by brand
 router.get("/nama-by-brand", getNamaHPByBrand);

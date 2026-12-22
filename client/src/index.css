@@ -217,6 +217,7 @@ textarea::placeholder {
 [data-page="laporan"] { --page: #b45309; --page-tint: #fef3c7; }
 [data-page="stock-opname"] { --page: #0f766e; --page-tint: #ccfbf1; }
 [data-page="staff"] { --page: #334155; --page-tint: #e2e8f0; }
+[data-page="riwayat"] { --page: #0e7490; --page-tint: #cffafe; }
 
 @media (max-width: 767px) {
   main[data-page] thead th {

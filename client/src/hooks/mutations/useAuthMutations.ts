@@ -20,6 +20,9 @@ export const useLoginMutation = () => {
       // Store token in localStorage
       localStorage.setItem("token", data.data.token);
 
+      // Nothing the previous account loaded may stay on a shared phone
+      queryClient.clear();
+
       // Keep auth cache in sync immediately to avoid stale role-based redirects.
       queryClient.setQueryData(QUERY_KEYS.auth.currentUser(), data.data.user);
     },
