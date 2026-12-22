@@ -14,7 +14,7 @@ import { protect, restrictTo } from "../middleware/authMiddleware";
 const router = Router();
 
 // Public routes
-router.post("/register", register);
+router.post("/register", protect, restrictTo("ADMIN"), register);
 router.post("/login", login);
 
 // Protected routes

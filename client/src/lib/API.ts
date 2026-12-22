@@ -17,3 +17,15 @@ API.interceptors.request.use(
   },
   () => Promise.reject(),
 );
+
+// An expired or invalid login goes back to the login page
+API.interceptors.response.use(undefined, (error) => {
+  const isLogin = error.config?.url?.includes("/auth/login");
+  if (error.response?.status === 401 && !isLogin) {
+    localStorage.removeItem("token");
+    if (window.location.pathname !== "/login") {
+      window.location.assign("/login");
+    }
+  }
+  return Promise.reject(error);
+});

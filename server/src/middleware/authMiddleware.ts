@@ -38,10 +38,10 @@ export const protect = async (
 
     next();
   } catch (error) {
-    if (error instanceof jwt.JsonWebTokenError) {
-      next(new AppError("Invalid token. Please log in again.", 401));
-    } else if (error instanceof jwt.TokenExpiredError) {
+    if (error instanceof jwt.TokenExpiredError) {
       next(new AppError("Token expired. Please log in again.", 401));
+    } else if (error instanceof jwt.JsonWebTokenError) {
+      next(new AppError("Invalid token. Please log in again.", 401));
     } else {
       next(error);
     }

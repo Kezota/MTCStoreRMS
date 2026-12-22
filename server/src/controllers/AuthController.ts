@@ -99,12 +99,12 @@ export const login = async (
 
     // Generate JWT token
     const jwtSecret = process.env.JWT_SECRET || "default-secret";
-    const jwtExpiresIn = process.env.JWT_EXPIRES_IN || "7d";
 
     const token = jwt.sign(
       { id: user.id, username: user.username, role: user.role },
       jwtSecret,
-      { expiresIn: jwtExpiresIn } as jwt.SignOptions,
+      // Karyawan sign in again every 7 days; an admin login does not expire
+      user.role === "ADMIN" ? {} : { expiresIn: "7d" },
     );
 
     res.json({
