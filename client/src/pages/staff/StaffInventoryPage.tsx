@@ -214,7 +214,7 @@ export const StaffInventoryPage = () => {
   const activeFilterCount = [filters.status, filters.brands.length > 0, filters.tanggal].filter(Boolean).length;
 
   return (
-    <div className="space-y-3 sm:space-y-4 flex h-[calc(100dvh-5.0625rem)] min-h-[26rem] flex-col sm:h-[calc(100dvh-6.5625rem)]">
+    <div className="space-y-3 sm:space-y-4 flex h-[calc(100dvh-5.0625rem)] min-h-[26rem] flex-col sm:h-[calc(100dvh-4.5625rem)]">
       {/* Page Header */}
       <div className="flex items-center justify-between">
         <div>
@@ -834,12 +834,12 @@ export const StaffInventoryPage = () => {
             </button>
 
             <div className="text-xs sm:text-sm text-slate-600 whitespace-nowrap">
-              Hal {page} / {data.pagination.pages}
+              Hal {page} / {(Math.ceil(data.pagination.total / limit) || 1)}
             </div>
 
             <button
-              onClick={() => setPage(Math.min(data.pagination.pages, page + 1))}
-              disabled={page === data.pagination.pages}
+              onClick={() => setPage(Math.min((Math.ceil(data.pagination.total / limit) || 1), page + 1))}
+              disabled={page === (Math.ceil(data.pagination.total / limit) || 1)}
               className="min-h-8 md:min-h-0 px-2.5 py-0.5 border border-slate-200 bg-white rounded-md text-xs sm:text-sm disabled:opacity-50 hover:bg-slate-100 transition"
             >
               Berikutnya

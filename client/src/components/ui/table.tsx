@@ -147,7 +147,7 @@ const TableHead = React.forwardRef<
   <th
     ref={ref}
     className={cn(
-      "h-10 max-sm:h-8 px-2 max-sm:px-1.5 text-left align-middle font-medium text-muted-foreground whitespace-nowrap max-sm:text-[11px] [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]",
+      "h-10 max-sm:h-8 px-2 max-sm:px-1.5 text-left align-middle font-medium text-muted-foreground whitespace-nowrap max-sm:text-[11px] md:max-[1439px]:px-1.5 md:max-[1439px]:text-xs [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]",
       className
     )}
     {...props}
@@ -162,7 +162,7 @@ const TableCell = React.forwardRef<
   <td
     ref={ref}
     className={cn(
-      "p-2 max-sm:px-1.5 max-sm:py-1 align-middle whitespace-nowrap max-sm:text-[11px] max-sm:leading-tight max-sm:[&_.rounded]:px-1 max-sm:[&_.rounded]:py-0 max-sm:[&_.rounded]:text-[10px] [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]",
+      "p-2 max-sm:px-1.5 max-sm:py-1 align-middle whitespace-nowrap max-sm:text-[11px] md:max-[1439px]:px-1.5 md:max-[1439px]:text-xs max-sm:leading-tight max-sm:[&_.rounded]:px-1 max-sm:[&_.rounded]:py-0 max-sm:[&_.rounded]:text-[10px] [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]",
       className
     )}
     {...props}

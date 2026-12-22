@@ -27,8 +27,8 @@ export const StaffDashboardLayout = () => {
     <div className="min-h-screen bg-gray-50">
       {/* Navbar */}
       <nav className="bg-white border-b border-gray-200 sticky top-0 z-50 shadow-sm">
-        <div className="w-full mx-auto px-4 sm:px-8 lg:px-14 xl:px-20">
-          <div className="flex items-center justify-between h-12 sm:h-16">
+        <div className="w-full mx-auto px-3 sm:px-4">
+          <div className="flex items-center justify-between h-12">
             {/* Logo */}
             <div className="flex items-center gap-1.5 sm:gap-2">
               <img
@@ -49,7 +49,7 @@ export const StaffDashboardLayout = () => {
                   <Link
                     key={link.path}
                     to={link.path}
-                    className={`px-4 py-2 rounded-lg transition font-medium ${
+                    className={`px-3 py-1 rounded-md text-sm transition font-medium ${
                       isActive
                         ? "bg-blue-50 text-blue-600 border border-blue-200"
                         : "text-gray-700 hover:bg-gray-100 hover:text-blue-600"
@@ -68,7 +68,7 @@ export const StaffDashboardLayout = () => {
                 onClick={handleLogout}
                 aria-label="Logout"
                 title="Logout"
-                className="flex h-8 sm:h-9 items-center justify-center gap-1.5 px-2 sm:px-2.5 rounded-lg border border-slate-200 text-slate-600 hover:border-red-200 hover:bg-red-50 hover:text-red-600 active:bg-red-100 transition font-medium text-sm"
+                className="flex h-8 items-center justify-center gap-1.5 px-2 sm:px-2.5 rounded-lg border border-slate-200 text-slate-600 hover:border-red-200 hover:bg-red-50 hover:text-red-600 active:bg-red-100 transition font-medium text-sm"
               >
                 <LogOut className="w-4 h-4" />
                 <span className="hidden sm:inline">Logout</span>
@@ -119,7 +119,7 @@ export const StaffDashboardLayout = () => {
       </nav>
 
       {/* Main Content */}
-      <main className="w-full mx-auto px-4 py-4 sm:px-8 sm:py-5 lg:px-14 xl:px-20">
+      <main className="w-full mx-auto px-3 py-4 sm:px-4 sm:py-3">
         <Outlet />
       </main>
     </div>

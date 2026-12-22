@@ -251,7 +251,7 @@ export const StaffPenjualanPage = () => {
   const activeFilterCount = [filters.metodeBayar, filters.brands.length > 0, filters.tanggal].filter(Boolean).length;
 
   return (
-    <div className="w-full flex h-[calc(100dvh-5.0625rem)] min-h-[26rem] flex-col sm:h-[calc(100dvh-6.5625rem)]">
+    <div className="w-full flex h-[calc(100dvh-5.0625rem)] min-h-[26rem] flex-col sm:h-[calc(100dvh-4.5625rem)]">
       {/* View Modal */}
       {viewingItem && (
         <div
@@ -936,14 +936,14 @@ export const StaffPenjualanPage = () => {
             </button>
 
             <div className="text-xs sm:text-sm text-slate-600 whitespace-nowrap">
-              Hal {page} / {data.pagination.totalPages}
+              Hal {page} / {(Math.ceil(data.pagination.total / limit) || 1)}
             </div>
 
             <button
               onClick={() =>
-                setPage(Math.min(data.pagination.totalPages, page + 1))
+                setPage(Math.min((Math.ceil(data.pagination.total / limit) || 1), page + 1))
               }
-              disabled={page === data.pagination.totalPages}
+              disabled={page === (Math.ceil(data.pagination.total / limit) || 1)}
               className="min-h-8 md:min-h-0 px-2.5 py-0.5 border border-slate-200 bg-white rounded-md text-xs sm:text-sm disabled:opacity-50 hover:bg-slate-100 transition"
             >
               Berikutnya
