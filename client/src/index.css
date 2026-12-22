@@ -249,3 +249,11 @@ select:not([multiple]) {
     padding-right: 1.25rem;
   }
 }
+
+/* Installed app: no rubber-band scroll, which drags the bottom bar with it */
+@media (display-mode: standalone) {
+  html,
+  body {
+    overscroll-behavior-y: none;
+  }
+}
